@@ -378,6 +378,35 @@ async function lineReply(env,replyToken,messages){
     body:JSON.stringify({replyToken,messages:Array.isArray(messages)?messages:[messages]})});
 }
 
+// 半高圖文選單（2500x843）：後台受保護端點觸發，用既有 Channel ID+Secret 換 token
+// 圖片放站上 /line-menu-half.png；01 連 LIFF 只選日期，02/03/04 傳文字觸發原生卡
+function richMenuPayload(){
+  return {size:{width:2500,height:843},selected:true,name:"果沐美學白金半高選單",chatBarText:"選單",areas:[
+    {bounds:{x:0,y:0,width:620,height:843},action:{type:"uri",label:"果沐美學官網",uri:"https://uc0981878909.com"}},
+    {bounds:{x:620,y:0,width:940,height:421},action:{type:"uri",label:"線上預約",uri:"https://liff.line.me/2013246996-PixtEsdg"}},
+    {bounds:{x:1560,y:0,width:940,height:421},action:{type:"message",label:"價目菜單",text:"價目"}},
+    {bounds:{x:620,y:421,width:940,height:422},action:{type:"message",label:"最新活動",text:"活動"}},
+    {bounds:{x:1560,y:421,width:940,height:422},action:{type:"message",label:"店家資訊",text:"資訊"}}]};
+}
+async function createRichMenu(env,origin){
+  const token=await getLineAccessToken(env);
+  if(!token) throw new Error("LINE token 取得失敗（檢查 LINE_CHANNEL_ID/SECRET）");
+  const auth={authorization:"Bearer "+token};
+  const imgRes=await fetch(origin+"/line-menu-half.png");
+  if(!imgRes.ok) throw new Error("選單圖片讀取失敗 "+imgRes.status);
+  const img=await imgRes.arrayBuffer();
+  const createRes=await fetch("https://api.line.me/v2/bot/richmenu",{method:"POST",
+    headers:{...auth,"content-type":"application/json"},body:JSON.stringify(richMenuPayload())});
+  const created=await createRes.json().catch(()=>({}));
+  if(!createRes.ok||!created.richMenuId) throw new Error("建立選單失敗 "+createRes.status+" "+(created.message||""));
+  const id=created.richMenuId;
+  const upRes=await fetch("https://api-data.line.me/v2/bot/richmenu/"+id+"/content",{method:"POST",
+    headers:{...auth,"content-type":"image/png"},body:img});
+  if(!upRes.ok) throw new Error("上傳選單圖片失敗 "+upRes.status);
+  const defRes=await fetch("https://api.line.me/v2/bot/user/all/richmenu/"+id,{method:"POST",headers:auth});
+  if(!defRes.ok) throw new Error("設為預設選單失敗 "+defRes.status);
+  return {richMenuId:id};
+}
 async function linePush(env,userId,messages){
   if(!userId) return false;
   const token=await getLineAccessToken(env);
@@ -439,7 +468,7 @@ async function handleLineEvent(env,ev){
     return lineReply(env,ev.replyToken,menuCard());
   }
 }
-export const _lineTest = { dateCard, slotsCard, catCard, pickCard, itemsCard, confirmCard, bookFromLine, priceCard, promoCard, infoCard, menuCard, pausedCard, bookingResultCard, bookingResultText, googleCalendarUrl, icsUrl, buildIcs, calendarButtons, fullDateLabel, linePush, notifyOrderConfirmed, lineUserIdFromNote, isAccepting, verifyLineSignature, handleLineEvent, getLineAccessToken, lineReply,
+export const _lineTest = { dateCard, slotsCard, catCard, pickCard, itemsCard, confirmCard, bookFromLine, priceCard, promoCard, infoCard, menuCard, pausedCard, bookingResultCard, bookingResultText, googleCalendarUrl, icsUrl, buildIcs, calendarButtons, fullDateLabel, linePush, notifyOrderConfirmed, lineUserIdFromNote, isAccepting, verifyLineSignature, handleLineEvent, getLineAccessToken, lineReply, richMenuPayload, createRichMenu,
   _resetTokenCache(){ _lineTokenCache=null; _lineTokenPromise=null; } };
 
 const uid = () => "x" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -550,6 +579,10 @@ export async function onRequest({ request, env, params }) {
     }
     if (route.startsWith("admin/")) {
       if (!(await checkAuth(request, env))) return json({ error: "未登入" }, 401);
+      if (route === "admin/rich-menu" && method === "POST") {
+        try { return json({ ok: true, ...(await createRichMenu(env, new URL(request.url).origin)) }); }
+        catch (e) { return json({ error: String(e && e.message || e) }, 502); }
+      }
       if (route === "admin/password" && method === "PUT") {
         const b=await request.json();const hash=await passwordHash(env);
         if(!hash)return json({error:"尚未設定密碼"},409);
