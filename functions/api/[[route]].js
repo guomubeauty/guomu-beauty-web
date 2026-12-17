@@ -69,7 +69,7 @@ const btn = (label,data,style="primary") => ({type:"button",style,height:"sm",co
 const msgBtn = (label,text,style="primary") => ({type:"button",style,height:"sm",color:style==="primary"?LC.gold:undefined,action:{type:"message",label,text}});
 const uriBtn = (label,uri,style="primary") => ({type:"button",style,height:"sm",color:style==="primary"?LC.gold:undefined,action:{type:"uri",label,uri}});
 function bubble(title,sub,bodyContents,footerContents,opts={}){
-  const compact=!!opts.compact, pad=compact?"8px":"12px";
+  const compact=!!opts.compact, pad=opts.pad||(compact?"8px":"12px");
   const b={type:"bubble",size:opts.size||"kilo",styles:{header:{backgroundColor:LC.head},body:{backgroundColor:LC.bg},footer:{backgroundColor:LC.bg}},
     header:{type:"box",layout:"vertical",paddingAll:pad,contents:[txt("GUOMU BEAUTY",{size:"xxs",color:LC.gold,weight:"bold"}),txt(title,{size:compact?"md":"lg",weight:"bold",margin:compact?"xs":"sm"}),...(sub?[txt(sub,{size:"xs",color:LC.sub,margin:compact?"xs":"sm"})]:[])]},
     body:{type:"box",layout:"vertical",spacing:compact?"xs":"sm",paddingAll:pad,contents:bodyContents}};
@@ -85,7 +85,7 @@ const pageNav = (page,pages,makeData) => pages<=1?null:{type:"box",layout:"horiz
   {type:"box",layout:"vertical",justifyContent:"center",flex:1,contents:[txt("第 "+(page+1)+" / "+pages+" 頁",{size:"xs",color:LC.sub,align:"center"})]},
   page<pages-1?btn("下一頁 ›",makeData(page+1),"secondary"):{type:"box",layout:"vertical",justifyContent:"center",flex:1,contents:[txt("下一頁 ›",{size:"sm",color:LC.line,align:"center"})]}]};
 
-// 日期：一個月一張橫式小卡（giga 寬、高度短），本月＋未來共 4 個月左右滑切換。
+// 日期：一個月一張小卡（mega，不跑出畫面、高度短），標題 ‹ › 為滑動指示，本月＋未來共 4 個月左右滑切換。
 // 左右滑是 LINE 原生 carousel，不送 postback、不等伺服器，切換滑順不頓。
 // 可選與否即時連後台：接客時段設定（open/close/step）、休息日、封鎖、已訂訂單、今天已過時間全扣；不可選灰字不可點。
 const BOOK_MONTHS=4;
@@ -118,9 +118,10 @@ async function dateCard(env,itemId,page=0){
     while(cells.length%7) cells.push({type:"box",layout:"vertical",flex:1,contents:[txt(" ",{size:"sm",align:"center"})]});
     const rows=[{type:"box",layout:"horizontal",spacing:"xs",contents:WD.map(w=>({type:"box",layout:"vertical",flex:1,contents:[txt(w,{size:"xs",color:LC.gold,weight:"bold",align:"center"})]}))}];
     for(let i=0;i<cells.length;i+=7) rows.push({type:"box",layout:"horizontal",spacing:"xs",contents:cells.slice(i,i+7)});
-    bubbles.push(bubble("1/"+total+" 選日期 · "+(mo+1)+"月",
-      y+"年"+(mo+1)+"月 · 左右滑切換月份（共 "+months+" 個月）\n灰色不可選 · "+cfg.open+"–"+cfg.close+(picked?"\n已選："+(picked.code?picked.code+" ":"")+picked.name+" "+money(picked.price):""),
-      rows,null,{compact:true,size:"giga"}));
+    const arrowL=mi>0?"‹ ":"", arrowR=mi<months-1?" ›":"";
+    bubbles.push(bubble(arrowL+"1/"+total+" 選日期 · "+y+"年"+(mo+1)+"月"+arrowR,
+      "左右滑切換月份（"+(mi+1)+"/"+months+"）· 灰色不可選 · "+cfg.open+"–"+cfg.close+(picked?"\n已選："+(picked.code?picked.code+" ":"")+picked.name+" "+money(picked.price):""),
+      rows,null,{compact:true,size:"mega",pad:"6px"}));
   }
   return flex("選擇預約日期（一個月一卡，左右滑切換）",bubbles);
 }
@@ -148,9 +149,9 @@ async function slotsCard(env,ds,itemId,period,page=0){
       if(!times.length) rows.push(txt(g.label+"已滿，左右滑看其他時段。",{size:"sm",color:LC.sub,align:"center",margin:"md"}));
       else for(let i=0;i<times.length;i+=4)
         rows.push({type:"box",layout:"horizontal",spacing:"xs",contents:times.slice(i,i+4).map(t=>btn(t,itemId?"a=confirm&d="+ds+"&t="+t+"&i="+itemId+"&s=3":"a=pick&d="+ds+"&t="+t,"secondary"))});
-      bubbles.push(bubble("2/"+(itemId?3:4)+" 選時間 · "+g.label,
-        dateLabel(ds)+" · 共 "+slots.length+" 個時間可選 · 左右滑切換時段"+(chunks.length>1?"（"+g.label+" "+(ci+1)+"/"+chunks.length+"）":""),
-        rows,[btn("換日期","a=date"+(itemId?"&i="+itemId:""),"secondary")],{compact:true,size:"giga"}));
+      bubbles.push(bubble("‹ 2/"+(itemId?3:4)+" 選時間 · "+g.label+" ›",
+        dateLabel(ds)+" · 共 "+slots.length+" 個時間可選 · 左右滑切換"+(chunks.length>1?"（"+g.label+" "+(ci+1)+"/"+chunks.length+"）":""),
+        rows,[btn("換日期","a=date"+(itemId?"&i="+itemId:""),"secondary")],{compact:true,size:"mega",pad:"6px"}));
     });
   }
   return flex("選擇預約時段（左右滑切換）",bubbles);
@@ -169,16 +170,16 @@ async function groupedItems(env){
 }
 async function pickCard(env,ds,t){ return itemsCard(env,ds,t,0,0); }
 async function itemsCard(env,ds,t,ci,page=0){
-  const {groups,total}=await groupedItems(env), PER=7, bubbles=[];
+  const {groups,total}=await groupedItems(env), PER=6, bubbles=[];
   for(const g of groups){
     const chunks=Array.from({length:Math.ceil(g.items.length/PER)},(_,i)=>g.items.slice(i*PER,(i+1)*PER));
     chunks.forEach((items,pi)=>{
       const rows=items.map(it=>({type:"box",layout:"horizontal",spacing:"xs",alignItems:"center",contents:[
         {type:"box",layout:"vertical",flex:4,contents:[txt((it.code?it.code+" ":"")+it.name,{size:"sm"}),txt(money(it.price),{size:"xs",weight:"bold",color:LC.gold})]},
         {...btn("選","a=confirm&d="+ds+"&t="+t+"&i="+it.id+"&s=4"),flex:1}]}));
-      bubbles.push(bubble("3/4 選項目 · "+shortCat(g.cat),
+      bubbles.push(bubble("‹ 3/4 選項目 · "+shortCat(g.cat)+" ›",
         dateLabel(ds)+" "+t+" · 左右滑切換分類 · 共 "+total+" 項"+(chunks.length>1?"（本類 "+(pi+1)+"/"+chunks.length+"）":""),
-        rows,[btn("換時間","a=slots&d="+ds+"&g="+periodOf(t),"secondary")],{compact:true,size:"giga"}));
+        rows,[btn("換時間","a=slots&d="+ds+"&g="+periodOf(t),"secondary")],{compact:true,size:"mega",pad:"6px"}));
     });
   }
   return flex("選擇服務項目（左右滑切換分類）",bubbles.slice(0,12));
@@ -295,14 +296,14 @@ async function bookFromLine(env,ds,t,id,userId){
   return [{type:"text",text:bookingResultText(result)},bookingResultCard(result)];
 }
 async function priceCard(env,ci,page=0){
-  const {groups,total}=await groupedItems(env), PER=7, bubbles=[];
+  const {groups,total}=await groupedItems(env), PER=6, bubbles=[];
   for(const g of groups){
     const chunks=Array.from({length:Math.ceil(g.items.length/PER)},(_,i)=>g.items.slice(i*PER,(i+1)*PER));
     chunks.forEach((items,pi)=>{
       const rows=items.map(it=>({type:"box",layout:"horizontal",contents:[txt((it.code?it.code+" ":"")+it.name,{size:"sm",flex:3}),txt(money(it.price),{size:"sm",weight:"bold",color:LC.gold,align:"end",flex:2})]}));
-      bubbles.push(bubble("價目表 · "+shortCat(g.cat),
+      bubbles.push(bubble("‹ 價目表 · "+shortCat(g.cat)+" ›",
         "左右滑切換分類 · 與官網同步價 · 共 "+total+" 項"+(chunks.length>1?"（本類 "+(pi+1)+"/"+chunks.length+"）":""),
-        rows,[btn("線上預約","a=date")],{compact:true,size:"giga"}));
+        rows,[btn("線上預約","a=date")],{compact:true,size:"mega",pad:"6px"}));
     });
   }
   return flex("果沐美學價目表（左右滑切換分類）",bubbles.slice(0,12));
