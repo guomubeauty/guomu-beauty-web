@@ -349,14 +349,27 @@ async function createRichMenu(env,origin){
   if(!defRes.ok) throw new Error("設為預設選單失敗 "+defRes.status);
   return {richMenuId:id};
 }
+// 鎖死（2026-12-17 使用者實測 APP 推播正常）：Web Push 加密/訂閱/SW v3 不可再改。
+// LINE 回傳修復：token 失效(401)清快取換新重送一次；Flex 卡被拒(400)改送純文字，客人至少收到預約完成。
+async function linePushOnce(env,userId,messages){
+  const token=await getLineAccessToken(env);
+  if(!token) return {ok:false,status:0};
+  try{
+    const r=await fetch("https://api.line.me/v2/bot/message/push",{method:"POST",
+      headers:{"content-type":"application/json",authorization:"Bearer "+token},
+      body:JSON.stringify({to:userId,messages:Array.isArray(messages)?messages:[messages]})});
+    return {ok:r.ok,status:r.status};
+  }catch(e){ return {ok:false,status:0}; }
+}
 async function linePush(env,userId,messages){
   if(!userId) return false;
-  const token=await getLineAccessToken(env);
-  if(!token) return false;
-  const r=await fetch("https://api.line.me/v2/bot/message/push",{method:"POST",
-    headers:{"content-type":"application/json",authorization:"Bearer "+token},
-    body:JSON.stringify({to:userId,messages:Array.isArray(messages)?messages:[messages]})});
-  return r.ok;
+  let r=await linePushOnce(env,userId,messages);
+  if(r.ok) return true;
+  if(r.status===401){ _lineTokenCache=null; _lineTokenPromise=null; r=await linePushOnce(env,userId,messages); if(r.ok) return true; }
+  const arr=Array.isArray(messages)?messages:[messages];
+  const textOnly=arr.filter(m=>m&&m.type==="text");
+  if(textOnly.length&&textOnly.length<arr.length){ r=await linePushOnce(env,userId,textOnly); return r.ok; }
+  return false;
 }
 function lineUserIdFromNote(note){ const m=String(note||"").match(/LINE userId：([A-Za-z0-9_-]+)/); return m?m[1]:""; }
 // 後台把訂單改「已預約」時推播客人確認卡；無 userId（後台新增/官網單）或推播失敗不擋狀態更新
@@ -711,13 +724,13 @@ export async function onRequest({ request, env, params, waitUntil }) {
         if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d{2}:\d{2}$/.test(time))return json({error:"日期時間不正確"},400);
         if(!["待確認","已預約","已完成","取消"].includes(status))return json({error:"狀態不正確"},400);
         if(["待確認","已預約"].includes(status)){const taken=await env.DB.prepare("SELECT id FROM orders WHERE slot_date=? AND slot_time=? AND status IN ('待確認','已預約') AND id<>?").bind(date,time,id).first();if(taken)return json({error:"slot_taken",message:"同時段已有預約"},409);}
-        const prev=await env.DB.prepare("SELECT status,note FROM orders WHERE id=?").bind(id).first();
+        const prev=await env.DB.prepare("SELECT status,note,slot_date,slot_time FROM orders WHERE id=?").bind(id).first();
         let note=clean(b.note,500);
         const prevUid=lineUserIdFromNote(prev&&prev.note);
         if(prevUid&&!lineUserIdFromNote(note)) note=(note?note+"；":"")+"來源：官方 LINE 原生卡片；LINE userId："+prevUid;
         await env.DB.prepare("INSERT INTO orders (id,customer,item,amount,when_at,slot_date,slot_time,status,note,phone,items_json,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET customer=excluded.customer,item=excluded.item,amount=excluded.amount,when_at=excluded.when_at,slot_date=excluded.slot_date,slot_time=excluded.slot_time,status=excluded.status,note=excluded.note,phone=excluded.phone")
         .bind(id,clean(b.customer,50),clean(b.item,300),Number(b.amount)||0,date+"T"+time,date,time,status,note,clean(b.phone,30),"[]",new Date().toISOString()).run();
-        const notified=status==="已預約"&&(!prev||prev.status!=="已預約")
+        const notified=status==="已預約"&&(!prev||prev.status!=="已預約"||prev.slot_date!==date||prev.slot_time!==time)
           ?await notifyOrderConfirmed(env,{id,customer:clean(b.customer,50),item:clean(b.item,300),amount:Number(b.amount)||0,slot_date:date,slot_time:time,note}):false;
         return json({ok:true,id,notified});
       }
