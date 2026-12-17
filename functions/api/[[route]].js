@@ -378,15 +378,15 @@ async function lineReply(env,replyToken,messages){
     body:JSON.stringify({replyToken,messages:Array.isArray(messages)?messages:[messages]})});
 }
 
-// 大版圖文選單（2500x1260）：後台受保護端點觸發，用既有 Channel ID+Secret 換 token
+// 圖文選單（2500x1430，人像放大、整體小一些些）：端點觸發，用既有 Channel ID+Secret 換 token
 // 圖片放站上 /line-menu-half.png；01 連 LIFF 選日期選項目，02/03/04 傳文字觸發原生卡
 function richMenuPayload(){
-  return {size:{width:2500,height:1260},selected:true,name:"果沐美學白金大版選單",chatBarText:"選單",areas:[
-    {bounds:{x:0,y:0,width:620,height:1260},action:{type:"uri",label:"果沐美學官網",uri:"https://uc0981878909.com"}},
-    {bounds:{x:620,y:0,width:940,height:630},action:{type:"uri",label:"線上預約",uri:"https://liff.line.me/2013246996-PixtEsdg"}},
-    {bounds:{x:1560,y:0,width:940,height:630},action:{type:"message",label:"價目菜單",text:"價目"}},
-    {bounds:{x:620,y:630,width:940,height:630},action:{type:"message",label:"最新活動",text:"活動"}},
-    {bounds:{x:1560,y:630,width:940,height:630},action:{type:"message",label:"店家資訊",text:"資訊"}}]};
+  return {size:{width:2500,height:1430},selected:true,name:"果沐美學白金選單",chatBarText:"選單",areas:[
+    {bounds:{x:0,y:0,width:840,height:1430},action:{type:"uri",label:"果沐美學官網",uri:"https://uc0981878909.com"}},
+    {bounds:{x:840,y:0,width:830,height:715},action:{type:"uri",label:"線上預約",uri:"https://liff.line.me/2013246996-PixtEsdg"}},
+    {bounds:{x:1670,y:0,width:830,height:715},action:{type:"message",label:"價目菜單",text:"價目"}},
+    {bounds:{x:840,y:715,width:830,height:715},action:{type:"message",label:"最新活動",text:"活動"}},
+    {bounds:{x:1670,y:715,width:830,height:715},action:{type:"message",label:"店家資訊",text:"資訊"}}]};
 }
 async function createRichMenu(env,origin){
   const token=await getLineAccessToken(env);
