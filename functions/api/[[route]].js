@@ -1,0 +1,326 @@
+// 果沐美學真同步後台 API — Cloudflare Pages Functions + D1 (binding: DB)
+// 路由：
+//  GET  /api/items            前台項目與價格（後台改價即同步）
+//  GET  /api/slots            已被訂走時段 [{date,time}]
+//  POST /api/bookings         客人預約送出寫入訂單（狀態待確認），同時段已被訂回 409
+//  GET  /api/admin/status     後台密碼是否已設定
+//  POST /api/admin/setup      首次設定後台密碼（只存 SHA-256 雜湊，未設定時才可用）
+//  POST /api/admin/login      登入取得 token（7 天）
+//  GET  /api/admin/data       後台全部資料（需 token）
+//  POST /api/line/webhook     LINE Messaging API webhook（Flex 原生卡片，同一 D1）
+//  PUT  /api/admin/state      後台儲存（upsert＋明確刪除清單，不會洗掉新進訂單）
+
+const json = (data, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+
+async function sha256(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+async function hmac(key, text) {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(text));
+  return [...new Uint8Array(sig)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+async function passwordHash(env) {
+  if (env.ADMIN_PASSWORD_HASH) return env.ADMIN_PASSWORD_HASH;
+  const row = await env.DB.prepare("SELECT value FROM settings WHERE key='admin_password_hash'").first();
+  return row ? row.value : null;
+}
+async function makeToken(env) {
+  const exp = Date.now() + 7 * 864e5;
+  const sig = await hmac((await passwordHash(env)) + (env.SESSION_SECRET || ""), String(exp));
+  return exp + "." + sig;
+}
+async function checkAuth(request, env) {
+  const token = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  const [exp, sig] = token.split(".");
+  if (!exp || !sig || Number(exp) < Date.now()) return false;
+  const hash = await passwordHash(env);
+  if (!hash) return false;
+  return sig === (await hmac(hash + (env.SESSION_SECRET || ""), exp));
+}
+
+// ===== LINE Messaging API 原生卡片（與官網同一 D1 同步）=====
+// 預約：日期卡→時段卡（扣已訂）→分類→項目（D1 價格）→確認卡→寫入訂單待確認
+// 價目/活動/資訊：Flex 卡直接在 LINE 聊天頁呈現，不跳官網
+const LC = { bg:"#F7F3EE", head:"#EDE6DA", gold:"#B08D57", rose:"#C48B8B", ink:"#3A332C", sub:"#8A7D6B", line:"#E3D9C8" };
+const money = p => p == null ? "店家確認" : "NT$" + Number(p).toLocaleString("zh-TW");
+function taipeiNow(){ return new Date(new Date().toLocaleString("en-US",{timeZone:"Asia/Taipei"})); }
+function fmtDate(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+const WD = ["日","一","二","三","四","五","六"];
+function dateLabel(ds){ const d=new Date(ds+"T12:00:00"); return (d.getMonth()+1)+"/"+d.getDate()+"（"+WD[d.getDay()]+"）"; }
+const txt = (t,o={}) => ({type:"text",text:String(t),wrap:true,color:LC.ink,...o});
+const btn = (label,data,style="primary") => ({type:"button",style,height:"sm",color:style==="primary"?LC.gold:undefined,action:{type:"postback",label,data,displayText:label}});
+const msgBtn = (label,text) => ({type:"button",style:"primary",height:"sm",color:LC.gold,action:{type:"message",label,text}});
+function bubble(title,sub,bodyContents,footerContents){
+  const b={type:"bubble",size:"mega",styles:{header:{backgroundColor:LC.head},body:{backgroundColor:LC.bg},footer:{backgroundColor:LC.bg}},
+    header:{type:"box",layout:"vertical",paddingAll:"16px",contents:[txt("GUOMU BEAUTY",{size:"xxs",color:LC.gold,weight:"bold"}),txt(title,{size:"xl",weight:"bold",margin:"sm"}),...(sub?[txt(sub,{size:"xs",color:LC.sub,margin:"sm"})]:[])]},
+    body:{type:"box",layout:"vertical",spacing:"sm",paddingAll:"16px",contents:bodyContents}};
+  if(footerContents) b.footer={type:"box",layout:"vertical",spacing:"sm",paddingAll:"16px",contents:footerContents};
+  return b;
+}
+const flex = (alt,bubbles) => ({type:"flex",altText:alt,contents:Array.isArray(bubbles)?{type:"carousel",contents:bubbles}:bubbles});
+const sep = () => ({type:"separator",margin:"md",color:LC.line});
+
+function dateCard(){
+  const now=taipeiNow(), rows=[];
+  for(let i=0;i<7;i++){ const d=new Date(now); d.setDate(now.getDate()+i); const ds=fmtDate(d);
+    rows.push(btn((i===0?"今天 ":i===1?"明天 ":"")+dateLabel(ds),"a=slots&d="+ds, i===0?"primary":"secondary")); }
+  return flex("選擇預約日期",bubble("線上預約","選一個日期，每天 11:00–21:00",rows,[msgBtn("看價目表","價目")]));
+}
+async function slotsCard(env,ds){
+  const {results}=await env.DB.prepare("SELECT slot_time FROM orders WHERE slot_date=? AND status IN ('待確認','已預約')").bind(ds).all();
+  const taken=new Set(results.map(r=>r.slot_time));
+  const now=taipeiNow(), isToday=ds===fmtDate(now), nowMin=now.getHours()*60+now.getMinutes();
+  const slots=[];
+  for(let m=11*60;m<=20*60+30;m+=30){ const t=String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+    if(taken.has(t)) continue; if(isToday && m<=nowMin) continue; slots.push(t); }
+  if(!slots.length) return flex("時段已滿",bubble(dateLabel(ds),"這天可預約時段已滿，請換一天",[txt("已被預約的時段不會顯示。",{size:"sm",color:LC.sub})],[btn("換日期","a=date")]));
+  const rows=[];
+  for(let i=0;i<slots.length;i+=4) rows.push({type:"box",layout:"horizontal",spacing:"sm",contents:slots.slice(i,i+4).map(t=>btn(t,"a=cat&d="+ds+"&t="+t,"secondary"))});
+  return flex("選擇預約時段",bubble(dateLabel(ds)+" 可預約時段","點一個時間，已被訂走的不會顯示",rows,[btn("換日期","a=date","secondary")]));
+}
+async function cats(env){
+  const {results}=await env.DB.prepare("SELECT cat FROM items WHERE active=1 GROUP BY cat ORDER BY MIN(sort)").all();
+  return results.map(r=>r.cat);
+}
+async function catCard(env,ds,t){
+  const cs=await cats(env);
+  return flex("選擇服務分類",bubble("選服務項目",dateLabel(ds)+" "+t+" · 先選分類",cs.map((c,i)=>btn(c,"a=items&d="+ds+"&t="+t+"&c="+i,"secondary")),[btn("換時間","a=slots&d="+ds,"secondary")]));
+}
+async function itemsCard(env,ds,t,ci){
+  const cs=await cats(env), cat=cs[Number(ci)]||cs[0];
+  const {results}=await env.DB.prepare("SELECT id,code,name,price FROM items WHERE active=1 AND cat=? ORDER BY sort").bind(cat).all();
+  const bubbles=[];
+  for(let i=0;i<results.length;i+=6){
+    const chunk=results.slice(i,i+6);
+    bubbles.push(bubble(cat,dateLabel(ds)+" "+t+" · 價格與官網同步",chunk.flatMap(it=>[
+      {type:"box",layout:"horizontal",contents:[txt((it.code?it.code+" ":"")+it.name,{size:"sm",flex:3}),txt(money(it.price),{size:"sm",weight:"bold",color:LC.gold,align:"end",flex:2})]},
+      btn("預約這個","a=confirm&d="+ds+"&t="+t+"&i="+it.id),sep()]).slice(0,-1)));
+  }
+  return flex(cat+" 項目",bubbles.length===1?bubbles[0]:bubbles);
+}
+async function confirmCard(env,ds,t,id){
+  const it=await env.DB.prepare("SELECT id,cat,code,name,price,desc FROM items WHERE id=? AND active=1").bind(id).first();
+  if(!it) return dateCard();
+  return flex("確認預約",bubble("確認預約","送出後店家回覆確認，才算預約成功",[
+    txt((it.code?it.code+" ":"")+it.name,{size:"lg",weight:"bold"}),
+    txt(it.cat,{size:"xs",color:LC.sub}),
+    ...(it.desc?[txt(it.desc,{size:"sm",color:LC.sub,margin:"md"})]:[]),sep(),
+    {type:"box",layout:"horizontal",margin:"md",contents:[txt("日期時間",{size:"sm",color:LC.sub}),txt(dateLabel(ds)+" "+t,{size:"sm",weight:"bold",align:"end"})]},
+    {type:"box",layout:"horizontal",contents:[txt("價格",{size:"sm",color:LC.sub}),txt(money(it.price),{size:"md",weight:"bold",color:LC.gold,align:"end"})]}],
+    [btn("確認送出預約","a=book&d="+ds+"&t="+t+"&i="+id),btn("換項目","a=cat&d="+ds+"&t="+t,"secondary"),btn("換時間","a=slots&d="+ds,"secondary")]));
+}
+async function bookFromLine(env,ds,t,id,userId){
+  const taken=await env.DB.prepare("SELECT id FROM orders WHERE slot_date=? AND slot_time=? AND status IN ('待確認','已預約')").bind(ds,t).first();
+  if(taken){ const c=await slotsCard(env,ds); return [{type:"text",text:"這個時段剛被預約走了，請換一個時間。"},c]; }
+  const it=await env.DB.prepare("SELECT id,code,name,price FROM items WHERE id=? AND active=1").bind(id).first();
+  if(!it) return [dateCard()];
+  let name="LINE 客人";
+  if(userId && env.LINE_CHANNEL_ACCESS_TOKEN){
+    try{ const r=await fetch("https://api.line.me/v2/bot/profile/"+userId,{headers:{authorization:"Bearer "+env.LINE_CHANNEL_ACCESS_TOKEN}});
+      if(r.ok){ const p=await r.json(); if(p.displayName) name=String(p.displayName).slice(0,50); } }catch(e){}
+  }
+  const oid=uid(), itemText=(it.code?it.code+" ":"")+it.name;
+  await env.DB.prepare("INSERT INTO orders (id,customer,item,amount,when_at,slot_date,slot_time,status,note,phone,items_json,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+    .bind(oid,name,itemText,it.price||0,ds+"T"+t,ds,t,"待確認","來源：官方 LINE 原生卡片；LINE userId："+(userId||""),"",JSON.stringify([it]),new Date().toISOString()).run();
+  const exist=await env.DB.prepare("SELECT id FROM customers WHERE name=?").bind(name).first();
+  if(!exist && name!=="LINE 客人") await env.DB.prepare("INSERT INTO customers (id,name,phone,note) VALUES (?,?,?,?)").bind(uid(),name,"","由官方 LINE 預約自動建立").run();
+  return [flex("預約已送出",bubble("預約已送出","店家確認後會在這裡回覆妳",[
+    txt(itemText,{size:"lg",weight:"bold"}),sep(),
+    {type:"box",layout:"horizontal",margin:"md",contents:[txt("日期時間",{size:"sm",color:LC.sub}),txt(dateLabel(ds)+" "+t,{size:"sm",weight:"bold",align:"end"})]},
+    {type:"box",layout:"horizontal",contents:[txt("價格",{size:"sm",color:LC.sub}),txt(money(it.price),{size:"md",weight:"bold",color:LC.gold,align:"end"})]},
+    txt("狀態：待店家確認",{size:"sm",color:LC.rose,margin:"md"})],
+    [msgBtn("再預約一項","預約"),msgBtn("看價目表","價目")]))];
+}
+async function priceCard(env){
+  const cs=await cats(env), bubbles=[];
+  for(const cat of cs){
+    const {results}=await env.DB.prepare("SELECT code,name,price FROM items WHERE active=1 AND cat=? ORDER BY sort").bind(cat).all();
+    for(let i=0;i<results.length;i+=10){
+      bubbles.push(bubble(cat,"價格與官網同步，後台改價即時更新",results.slice(i,i+10).map(it=>
+        ({type:"box",layout:"horizontal",contents:[txt((it.code?it.code+" ":"")+it.name,{size:"sm",flex:3}),txt(money(it.price),{size:"sm",weight:"bold",color:LC.gold,align:"end",flex:2})]})),
+        [msgBtn("線上預約","預約")]));
+    }
+  }
+  return flex("果沐美學價目表",bubbles.slice(0,12));
+}
+function promoCard(){
+  return flex("本月活動",bubble("12 月活動","名額有限，預約時備註活動",[
+    txt("雙人同行，各折 NT$200",{size:"md",weight:"bold"}),txt("兩人一起保養更划算",{size:"sm",color:LC.sub}),sep(),
+    txt("12 月壽星小 V 臉 NT$4,888",{size:"md",weight:"bold",margin:"md"}),txt("T1＋T2＋T3 組合",{size:"sm",color:LC.sub}),sep(),
+    txt("私密全除新客 85 折",{size:"md",weight:"bold",margin:"md"}),txt("巴西式全除 V.I.O",{size:"sm",color:LC.sub})],
+    [msgBtn("線上預約","預約"),msgBtn("看價目表","價目")]));
+}
+function infoCard(){
+  return flex("店家資訊",bubble("果沐美學","竹南大埔 · 全預約制",[
+    txt("地址",{size:"xs",color:LC.gold,weight:"bold"}),txt("苗栗縣竹南鎮大埔里科專五路 303 號",{size:"sm"}),
+    txt("電話",{size:"xs",color:LC.gold,weight:"bold",margin:"md"}),txt("0981-878-909",{size:"sm"}),
+    txt("營業時間",{size:"xs",color:LC.gold,weight:"bold",margin:"md"}),txt("每天 11:00–21:00",{size:"sm"})],
+    [{type:"button",style:"primary",height:"sm",color:LC.gold,action:{type:"uri",label:"撥打電話",uri:"tel:+886981878909"}},
+     msgBtn("線上預約","預約"),msgBtn("看價目表","價目")]));
+}
+function menuCard(){
+  return flex("果沐美學選單",bubble("果沐美學","熱蠟除毛 · 科技皮膚管理 · 奈米霧唇",
+    [txt("點下面直接在 LINE 裡預約、看價目，不用跳出去。",{size:"sm",color:LC.sub})],
+    [msgBtn("線上預約","預約"),msgBtn("價目表","價目"),msgBtn("最新活動","活動"),msgBtn("店家資訊","資訊")]));
+}
+async function lineReply(env,replyToken,messages){
+  if(!replyToken || !env.LINE_CHANNEL_ACCESS_TOKEN) return;
+  await fetch("https://api.line.me/v2/bot/message/reply",{method:"POST",
+    headers:{"content-type":"application/json",authorization:"Bearer "+env.LINE_CHANNEL_ACCESS_TOKEN},
+    body:JSON.stringify({replyToken,messages:Array.isArray(messages)?messages:[messages]})});
+}
+async function verifyLineSignature(env,rawBody,signature){
+  if(!env.LINE_CHANNEL_SECRET || !signature) return false;
+  const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(env.LINE_CHANNEL_SECRET),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  const sig=await crypto.subtle.sign("HMAC",k,new TextEncoder().encode(rawBody));
+  const b64=btoa(String.fromCharCode(...new Uint8Array(sig)));
+  return b64===signature;
+}
+async function handleLineEvent(env,ev){
+  const userId=ev.source && ev.source.userId;
+  if(ev.type==="follow") return lineReply(env,ev.replyToken,[{type:"text",text:"歡迎加入果沐美學🥑\n點下面直接預約、看價目，店家確認後會在這裡回覆妳。"},menuCard()]);
+  if(ev.type==="postback"){
+    const p=new URLSearchParams(ev.postback.data||""), a=p.get("a"), d=p.get("d"), t=p.get("t");
+    if(a==="date") return lineReply(env,ev.replyToken,dateCard());
+    if(a==="slots"&&d) return lineReply(env,ev.replyToken,await slotsCard(env,d));
+    if(a==="cat"&&d&&t) return lineReply(env,ev.replyToken,await catCard(env,d,t));
+    if(a==="items"&&d&&t) return lineReply(env,ev.replyToken,await itemsCard(env,d,t,p.get("c")));
+    if(a==="confirm"&&d&&t) return lineReply(env,ev.replyToken,await confirmCard(env,d,t,p.get("i")));
+    if(a==="book"&&d&&t) return lineReply(env,ev.replyToken,await bookFromLine(env,d,t,p.get("i"),userId));
+    return lineReply(env,ev.replyToken,menuCard());
+  }
+  if(ev.type==="message" && ev.message.type==="text"){
+    const s=String(ev.message.text||"").trim();
+    if(/預約|線上預約|訂位/.test(s)) return lineReply(env,ev.replyToken,dateCard());
+    if(/價目|價格|菜單|多少錢/.test(s)) return lineReply(env,ev.replyToken,await priceCard(env));
+    if(/活動|優惠|折扣/.test(s)) return lineReply(env,ev.replyToken,promoCard());
+    if(/資訊|地址|電話|營業|在哪/.test(s)) return lineReply(env,ev.replyToken,infoCard());
+    return lineReply(env,ev.replyToken,menuCard());
+  }
+}
+export const _lineTest = { dateCard, slotsCard, catCard, itemsCard, confirmCard, bookFromLine, priceCard, promoCard, infoCard, menuCard, verifyLineSignature, handleLineEvent };
+
+const uid = () => "x" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const clean = (v, n = 200) => String(v ?? "").trim().slice(0, n);
+
+export async function onRequest({ request, env, params }) {
+  if (!env.DB) return json({ error: "D1 binding DB 未設定" }, 500);
+  const route = (params.route || []).join("/");
+  const method = request.method;
+  try {
+    if (route === "line/webhook" && method === "POST") {
+      const raw = await request.text();
+      if (!(await verifyLineSignature(env, raw, request.headers.get("x-line-signature"))))
+        return json({ error: "invalid signature" }, 401);
+      let payload; try { payload = JSON.parse(raw); } catch { return json({ error: "bad json" }, 400); }
+      for (const ev of payload.events || []) await handleLineEvent(env, ev);
+      return json({ ok: true });
+    }
+    if (route === "items" && method === "GET") {
+      const { results } = await env.DB.prepare("SELECT id,cat,code,name,price,desc,active,sort FROM items ORDER BY sort").all();
+      return json({ items: results.map(r => ({ ...r, active: !!r.active })) });
+    }
+    if (route === "slots" && method === "GET") {
+      const { results } = await env.DB.prepare(
+        "SELECT slot_date AS date, slot_time AS time FROM orders WHERE status IN ('待確認','已預約') AND slot_date >= date('now','+8 hours')").all();
+      return json({ booked: results });
+    }
+    if (route === "bookings" && method === "POST") {
+      const b = await request.json();
+      const date = clean(b.date, 10), time = clean(b.time, 5);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return json({ error: "日期時間不正確" }, 400);
+      const taken = await env.DB.prepare(
+        "SELECT id FROM orders WHERE slot_date=? AND slot_time=? AND status IN ('待確認','已預約')").bind(date, time).first();
+      if (taken) return json({ error: "slot_taken" }, 409);
+      // 價格以資料庫為準，不信任前端傳來的金額
+      const ids = Array.isArray(b.itemIds) ? b.itemIds.slice(0, 20) : [];
+      let items = [], total = 0;
+      if (ids.length) {
+        const ph = ids.map(() => "?").join(",");
+        const { results } = await env.DB.prepare(`SELECT id,code,name,price FROM items WHERE id IN (${ph}) AND active=1`).bind(...ids).all();
+        items = results;
+        total = results.reduce((s, i) => s + (i.price || 0), 0);
+      }
+      const itemText = items.length
+        ? items.map(i => (i.code ? i.code + " " : "") + i.name).join("、")
+        : clean(b.keyword) ? "諮詢「" + clean(b.keyword, 50) + "」" : "諮詢預約";
+      const name = clean(b.name, 50) || "LINE 客人";
+      const phone = clean(b.phone, 30);
+      const noteParts = [];
+      if (b.date2 && b.time2) noteParts.push("第二志願：" + clean(b.date2, 10) + " " + clean(b.time2, 5));
+      if (phone) noteParts.push("電話：" + phone);
+      if (b.note) noteParts.push(clean(b.note, 300));
+      noteParts.push("來源：" + (b.source === "line" ? "官方 LINE" : "官網"));
+      const id = uid();
+      await env.DB.prepare(
+        "INSERT INTO orders (id,customer,item,amount,when_at,slot_date,slot_time,status,note,phone,items_json,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+        .bind(id, name, itemText, total, date + "T" + time, date, time, "待確認", noteParts.join("；"), phone,
+          JSON.stringify(items), new Date().toISOString()).run();
+      // 客人資料自動建檔（同電話或同稱呼不重複）
+      const exist = phone
+        ? await env.DB.prepare("SELECT id FROM customers WHERE phone=?").bind(phone).first()
+        : await env.DB.prepare("SELECT id FROM customers WHERE name=?").bind(name).first();
+      if (!exist && name !== "LINE 客人")
+        await env.DB.prepare("INSERT INTO customers (id,name,phone,note) VALUES (?,?,?,?)")
+          .bind(uid(), name, phone, "由預約訂單自動建立").run();
+      return json({ ok: true, id, total });
+    }
+    if (route === "admin/status" && method === "GET")
+      return json({ configured: !!(await passwordHash(env)) });
+    if (route === "admin/setup" && method === "POST") {
+      if (await passwordHash(env)) return json({ error: "密碼已設定" }, 409);
+      const { password } = await request.json();
+      if (!password || String(password).length < 6) return json({ error: "密碼至少 6 個字" }, 400);
+      await env.DB.prepare("INSERT INTO settings (key,value) VALUES ('admin_password_hash',?)")
+        .bind(await sha256(String(password))).run();
+      return json({ ok: true, token: await makeToken(env) });
+    }
+    if (route === "admin/login" && method === "POST") {
+      const { password } = await request.json();
+      const hash = await passwordHash(env);
+      if (!hash) return json({ error: "尚未設定密碼" }, 409);
+      if ((await sha256(String(password || ""))) !== hash) return json({ error: "密碼不正確" }, 401);
+      return json({ ok: true, token: await makeToken(env) });
+    }
+    if (route.startsWith("admin/")) {
+      if (!(await checkAuth(request, env))) return json({ error: "未登入" }, 401);
+      if (route === "admin/data" && method === "GET") {
+        const items = (await env.DB.prepare("SELECT id,cat,code,name,price,desc,active,sort FROM items ORDER BY sort").all()).results
+          .map(r => ({ ...r, active: !!r.active }));
+        const customers = (await env.DB.prepare("SELECT id,name,phone,note FROM customers").all()).results;
+        const orders = (await env.DB.prepare(
+          "SELECT id,customer,item,amount,when_at AS \"when\",status,note FROM orders ORDER BY when_at DESC").all()).results;
+        return json({ items, customers, orders });
+      }
+      if (route === "admin/state" && method === "PUT") {
+        const s = await request.json();
+        const stmts = [];
+        for (const i of s.items || [])
+          stmts.push(env.DB.prepare("INSERT INTO items (id,cat,code,name,price,desc,active,sort) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET cat=excluded.cat,code=excluded.code,name=excluded.name,price=excluded.price,desc=excluded.desc,active=excluded.active,sort=excluded.sort")
+            .bind(clean(i.id, 40), clean(i.cat, 60), clean(i.code, 20), clean(i.name, 80),
+              i.price === null || i.price === "" ? null : Number(i.price), clean(i.desc, 200), i.active ? 1 : 0, Number(i.sort) || 99));
+        for (const c of s.customers || [])
+          stmts.push(env.DB.prepare("INSERT INTO customers (id,name,phone,note) VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,phone=excluded.phone,note=excluded.note")
+            .bind(clean(c.id, 40), clean(c.name, 50), clean(c.phone, 30), clean(c.note, 300)));
+        for (const o of s.orders || []) {
+          const when = clean(o.when, 16), [d, t] = when.split("T");
+          stmts.push(env.DB.prepare("INSERT INTO orders (id,customer,item,amount,when_at,slot_date,slot_time,status,note,created_at) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET customer=excluded.customer,item=excluded.item,amount=excluded.amount,when_at=excluded.when_at,slot_date=excluded.slot_date,slot_time=excluded.slot_time,status=excluded.status,note=excluded.note")
+            .bind(clean(o.id, 40), clean(o.customer, 50), clean(o.item, 300), Number(o.amount) || 0, when,
+              d || "", (t || "").slice(0, 5), clean(o.status, 10) || "待確認", clean(o.note, 500), new Date().toISOString()));
+        }
+        const del = s.deleted || {};
+        for (const [table, ids] of [["items", del.items], ["customers", del.customers], ["orders", del.orders]])
+          for (const id of ids || [])
+            stmts.push(env.DB.prepare(`DELETE FROM ${table} WHERE id=?`).bind(clean(id, 40)));
+        if (stmts.length) await env.DB.batch(stmts);
+        return json({ ok: true });
+      }
+    }
+    return json({ error: "not found" }, 404);
+  } catch (e) {
+    return json({ error: String(e && e.message || e) }, 500);
+  }
+}
