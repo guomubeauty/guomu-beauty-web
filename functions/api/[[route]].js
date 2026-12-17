@@ -49,10 +49,11 @@ function mins(t){const[a,b]=String(t||"").split(":").map(Number);return a*60+(b|
 function slotList(cfg){const out=[],step=[15,30,60].includes(Number(cfg.step))?Number(cfg.step):30;for(let m=mins(cfg.open);m<=mins(cfg.close);m+=step)out.push(String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"));return out}
 function dayClosed(cfg,ds){if((cfg.closedDates||[]).includes(ds))return true;const wd=new Date(ds+"T12:00:00").getDay();return (cfg.weeklyOff||[]).map(Number).includes(wd)}
 function slotBlocked(cfg,ds,t){if(dayClosed(cfg,ds))return true;return (cfg.blocked||[]).some(b=>b.date===ds&&(!b.time||b.time===t))}
-async function ensureTables(env){await env.DB.prepare("CREATE TABLE IF NOT EXISTS members (id TEXT PRIMARY KEY, customer_id TEXT, name TEXT, phone TEXT, line_user_id TEXT, level TEXT DEFAULT '一般會員', points INTEGER DEFAULT 0, stored_balance INTEGER DEFAULT 0, remaining_sessions INTEGER DEFAULT 0, joined_at TEXT, expires_at TEXT, sessions_expires_at TEXT, status TEXT DEFAULT 'active', note TEXT, created_at TEXT, updated_at TEXT)").run();await env.DB.prepare("CREATE TABLE IF NOT EXISTS member_transactions (id TEXT PRIMARY KEY, member_id TEXT, type TEXT, points_delta INTEGER DEFAULT 0, amount_delta INTEGER DEFAULT 0, sessions_delta INTEGER DEFAULT 0, order_id TEXT, note TEXT, created_at TEXT)").run();await env.DB.prepare("CREATE TABLE IF NOT EXISTS promos (id TEXT PRIMARY KEY,title TEXT,big TEXT,content TEXT,start_date TEXT,end_date TEXT,image_text TEXT,active INTEGER DEFAULT 1,sort INTEGER DEFAULT 99)").run();
+async function ensureTables(env){await env.DB.prepare("CREATE TABLE IF NOT EXISTS members (id TEXT PRIMARY KEY, customer_id TEXT, name TEXT, phone TEXT, line_user_id TEXT, level TEXT DEFAULT '一般會員', points INTEGER DEFAULT 0, stored_balance INTEGER DEFAULT 0, remaining_sessions INTEGER DEFAULT 0, joined_at TEXT, expires_at TEXT, sessions_expires_at TEXT, status TEXT DEFAULT 'active', note TEXT, created_at TEXT, updated_at TEXT)").run();await env.DB.prepare("CREATE TABLE IF NOT EXISTS member_transactions (id TEXT PRIMARY KEY, member_id TEXT, type TEXT, points_delta INTEGER DEFAULT 0, amount_delta INTEGER DEFAULT 0, sessions_delta INTEGER DEFAULT 0, order_id TEXT, note TEXT, created_at TEXT)").run();await env.DB.prepare("CREATE TABLE IF NOT EXISTS promos (id TEXT PRIMARY KEY,title TEXT,big TEXT,content TEXT,month TEXT,start_date TEXT,end_date TEXT,image_text TEXT,active INTEGER DEFAULT 1,sort INTEGER DEFAULT 99)").run();
+ try{await env.DB.prepare("ALTER TABLE promos ADD COLUMN month TEXT").run()}catch(e){}
  const c=await env.DB.prepare("SELECT COUNT(*) AS n FROM promos").first();if(c&&Number(c.n)===0){const seed=[["promo1","雙人同行保養","各折 $200","好姐妹或帶媽咪一起做客製抗衰保養，兩人各折 200 元。","","","雙人保養",1,1],["promo2","12 月壽星 · 緊緻小 V 臉","$4,888","T1＋T2＋T3 組合，限 12 月生日壽星。","","","壽星小V臉",1,2],["promo3","私密處全除新客","85 折","巴西式全除 V.I.O，新客 85 折。","","","新客85折",1,3]];
- for(const r of seed)await env.DB.prepare("INSERT OR IGNORE INTO promos VALUES (?,?,?,?,?,?,?,?,?)").bind(...r).run();}}
-async function listPromos(env,publicOnly=false){await ensureTables(env);const today=fmtDate(taipeiNow());const{results}=await env.DB.prepare("SELECT * FROM promos ORDER BY sort").all();return results.map(r=>({...r,active:!!r.active})).filter(r=>!publicOnly||(r.active&&(!r.start_date||r.start_date<=today)&&(!r.end_date||r.end_date>=today)))}
+ for(const r of seed)await env.DB.prepare("INSERT OR IGNORE INTO promos (id,title,big,content,start_date,end_date,image_text,active,sort) VALUES (?,?,?,?,?,?,?,?,?)").bind(...r).run();}}
+async function listPromos(env,publicOnly=false){await ensureTables(env);const today=fmtDate(taipeiNow());const{results}=await env.DB.prepare("SELECT * FROM promos ORDER BY sort").all();return results.map(r=>({...r,active:!!r.active})).filter(r=>!publicOnly||(r.active&&(!r.month||r.month===today.slice(0,7))&&(!r.start_date||r.start_date<=today)&&(!r.end_date||r.end_date>=today)))}
 function pausedCard(){return flex("暫停接客",bubble("暫停接客","Uc 目前忙碌中，暫停接受新預約",[txt("請稍後再來，或先看價目與店家資訊。",{size:"sm",color:LC.sub})],[btn("看價目表","a=price"),btn("店家資訊","a=info","secondary")]))}
 // ===== LINE Messaging API 原生卡片（與官網同一 D1 同步）=====
 // 預約：一律跳 LIFF 小卡（選日期→選項目），舊 Flex 日期卡已去除、不可再產生
@@ -212,6 +213,7 @@ async function priceCard(env,ci,page=0){
     const rows=[];
     for(const pr of promos.slice(0,4)){
       rows.push({type:"box",layout:"horizontal",contents:[txt(pr.title,{size:"sm",weight:"bold",flex:3}),txt(pr.big||"",{size:"md",weight:"bold",color:LC.rose,align:"end",flex:2})]});
+      if(pr.month)rows.push(txt(pr.month.replace("-","年")+"月活動",{size:"xs",color:LC.gold}));
       if(pr.content)rows.push(txt(pr.content,{size:"xs",color:LC.sub}));
     }
     bubbles.push(bubble("‹ 價目表 · 本月優惠 ›","優惠與價目同一張表 · 點按鈕直接預約",rows,
@@ -238,7 +240,7 @@ async function promoCard(env){
     promos.slice(i,i+3).forEach((pr,idx)=>{
       if(idx) rows.push(sep());
       rows.push({type:"box",layout:"horizontal",margin:idx?"md":undefined,contents:[txt(pr.title,{size:"sm",weight:"bold",flex:3}),txt(pr.big||"",{size:"md",weight:"bold",color:LC.rose,align:"end",flex:2})]});
-      const period=(pr.start_date||pr.end_date)?((pr.start_date||"即日起")+" – "+(pr.end_date||"")):"";
+      const period=[pr.month?pr.month.replace("-","年")+"月活動":"",(pr.start_date||pr.end_date)?((pr.start_date||"即日起")+" – "+(pr.end_date||"")):""].filter(Boolean).join(" · ");
       if(period) rows.push(txt(period,{size:"xs",color:LC.gold}));
       if(pr.content) rows.push(txt(pr.content,{size:"xs",color:LC.sub}));
     });
@@ -574,8 +576,8 @@ export async function onRequest({ request, env, params }) {
       if (route === "admin/promos" && (method === "POST" || method === "PUT")) {
         await ensureTables(env);const b=await request.json();const id=clean(b.id,40)||uid();
         if(!clean(b.title,80))return json({error:"活動標題必填"},400);
-        await env.DB.prepare("INSERT INTO promos (id,title,big,content,start_date,end_date,image_text,active,sort) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,big=excluded.big,content=excluded.content,start_date=excluded.start_date,end_date=excluded.end_date,image_text=excluded.image_text,active=excluded.active,sort=excluded.sort")
-        .bind(id,clean(b.title,80),clean(b.big,40),clean(b.content,500),clean(b.start_date,10),clean(b.end_date,10),clean(b.image_text,120),b.active===false||b.active===0?0:1,b.sort===undefined||b.sort===""?99:Number(b.sort)).run();
+        await env.DB.prepare("INSERT INTO promos (id,title,big,content,month,start_date,end_date,image_text,active,sort) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,big=excluded.big,content=excluded.content,month=excluded.month,start_date=excluded.start_date,end_date=excluded.end_date,image_text=excluded.image_text,active=excluded.active,sort=excluded.sort")
+        .bind(id,clean(b.title,80),clean(b.big,40),clean(b.content,500),/^\d{4}-\d{2}$/.test(clean(b.month,7))?clean(b.month,7):"",clean(b.start_date,10),clean(b.end_date,10),clean(b.image_text,120),b.active===false||b.active===0?0:1,b.sort===undefined||b.sort===""?99:Number(b.sort)).run();
         return json({ok:true,id});
       }
       if (route.startsWith("admin/promos/") && method === "DELETE") {
