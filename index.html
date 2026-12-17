@@ -1648,6 +1648,16 @@ body{background:
  animation:shineGloss 9s cubic-bezier(.45,0,.2,1) infinite}
 @keyframes shineGloss{0%,24%{background-position:115% 115%,0 0}72%,100%{background-position:-15% -15%,0 0}}
 @media(prefers-reduced-motion:reduce){.shine{animation:none;background-position:-15% -15%,0 0}}
+/* 字體光澤延伸至人像（2026-12-17 使用者確認）：同一道斜光先掠過「美學」
+   （24%–72%），再連續延伸進 Uc 人像拱框（44%–74%），同 9 秒週期、
+   單向不來回；人像光澤較柔和，不洗白臉、不改五官身形。 */
+.hero-photo .frame::after{content:"";position:absolute;top:-22%;bottom:-22%;left:0;width:44%;
+ pointer-events:none;z-index:2;
+ background:linear-gradient(90deg,transparent 0%,rgba(255,248,235,.05)26%,rgba(255,255,255,.16)42%,rgba(255,255,255,.34)50%,rgba(255,243,218,.22)58%,rgba(122,102,72,.05)70%,transparent 100%);
+ transform:translateX(-230%) skewX(-20deg);
+ animation:photoGloss 9s cubic-bezier(.45,0,.2,1) infinite}
+@keyframes photoGloss{0%,44%{transform:translateX(-230%) skewX(-20deg)}74%,100%{transform:translateX(360%) skewX(-20deg)}}
+@media(prefers-reduced-motion:reduce){.hero-photo .frame::after{animation:none;transform:translateX(-230%) skewX(-20deg)}}
 
 /* 導覽：品牌字距拉開，刊頭感 */
 .nav-in{background:rgba(255,253,250,.86)}
