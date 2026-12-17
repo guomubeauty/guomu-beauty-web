@@ -1,32 +1,80 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>果沐美學｜選日期預約</title>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>果沐美學｜線上預約</title>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif;background:linear-gradient(160deg,#f3f6f8,#eef1f3 55%,#f7f1ea);color:#222b33}
-.wrap{width:min(320px,100vw);margin:auto;padding:6px 8px 0}.title{font-family:"Noto Serif TC",serif;font-size:15px;font-weight:900;display:inline}.sub{font-size:9px;color:#7d8891;display:inline;margin-left:6px}
-.card{background:#fffffff2;border:1px solid #e6e2da;border-radius:12px;padding:6px;box-shadow:0 6px 18px #7a6a5514;overflow:hidden;margin-top:5px}
-.head{display:flex;align-items:center;justify-content:space-between;margin-bottom:3px}.head b{font-size:12px}.arrow{width:22px;height:22px;border-radius:50%;border:1px solid #ddd4c6;background:#f7f3ee;color:#8c6f4d;font-size:14px;line-height:1}.arrow:disabled{opacity:.25}
-.viewport{overflow:hidden;touch-action:pan-y}.track{display:flex;transition:transform .42s cubic-bezier(.32,.72,0,1);will-change:transform}.month{min-width:100%}
-.week,.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}.week span{text-align:center;font-size:8px;color:#b08d68;font-weight:700}.day{height:23px;border:0;border-radius:6px;background:#eef2f5;font-size:10px;padding:0;color:#33404a}.day.today{background:#b08d68;color:#fff;font-weight:800}.day.sel{outline:2px solid #8c6f4d;background:#f3e7d7;font-weight:800}.day:disabled{background:transparent;color:#c7ced4}
-.hint{font-size:9px;color:#8a949c;margin-top:3px;text-align:center}
-.bar{width:min(320px,100vw);margin:6px auto 8px;padding:0 8px}.bar button{width:100%;height:30px;border-radius:8px;border:0;background:#b08d68;color:#fff;font-weight:800;font-size:11px}.bar button:disabled{opacity:.4}
-.hidden{display:none}.msg{text-align:center;padding:14px 6px;line-height:1.7;font-size:12px}
-@media(prefers-reduced-motion:reduce){.track{transition:none}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif;background:linear-gradient(160deg,#f3f6f8,#eef1f3 55%,#f7f1ea);color:#222b33}
+.wrap{width:min(320px,100vw);margin:auto;padding:6px 8px 0}
+.title{font-family:"Noto Serif TC",serif;font-size:15px;font-weight:900;display:inline;letter-spacing:.04em}
+.sub{font-size:9px;color:#7d8891;display:inline;margin-left:6px}
+.steps{display:flex;gap:4px;margin-top:6px}
+.steps span{flex:1;text-align:center;font-size:10px;font-weight:700;color:#8a949c;background:#ffffffb8;border:1px solid #e6e2da;border-radius:999px;padding:4px 2px}
+.steps span.on{color:#fff;background:linear-gradient(120deg,#b08d68,#c9a87c);border-color:#b08d68}
+.card{background:#fffffff2;border:1px solid #e6e2da;border-radius:12px;padding:7px;box-shadow:0 6px 18px #7a6a5514;overflow:hidden;margin-top:5px}
+.head{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.head b{font-size:13px;letter-spacing:.03em}
+.arrow{width:24px;height:24px;flex:none;border-radius:50%;border:1px solid #ddd4c6;background:#f7f3ee;color:#8c6f4d;font-size:15px;line-height:1;cursor:pointer}
+.arrow:disabled{opacity:.25}
+.viewport{overflow:hidden;touch-action:pan-y}
+.track{display:flex;transition:transform .42s cubic-bezier(.32,.72,0,1);will-change:transform}
+.month{min-width:100%}
+.week,.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.week{margin-bottom:2px}
+.week span{text-align:center;font-size:9px;color:#b08d68;font-weight:700}
+.day{height:25px;border:0;border-radius:6px;background:#eef2f5;font-size:11px;padding:0;color:#33404a;cursor:pointer}
+.day.today{background:#b08d68;color:#fff;font-weight:800}
+.day.sel{outline:2px solid #8c6f4d;background:#f3e7d7;font-weight:800}
+.day:disabled{background:transparent;color:#c7ced4;cursor:default}
+.hint{font-size:9px;color:#8a949c;margin-top:4px;text-align:center;line-height:1.5}
+.panel{animation:slideIn .38s cubic-bezier(.32,.72,0,1)}
+@keyframes slideIn{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+.picked{font-size:11px;font-weight:800;color:#8c6f4d;background:#f7f1ea;border:1px solid #e6dccb;border-radius:8px;padding:6px 8px;text-align:center;line-height:1.5}
+.cats{display:flex;gap:4px;overflow-x:auto;padding:6px 0 5px;scrollbar-width:none}
+.cats::-webkit-scrollbar{display:none}
+.cat{flex:none;border:1px solid #ddd4c6;background:#f7f3ee;color:#6d5a41;border-radius:999px;font-size:10px;font-weight:700;padding:5px 9px;cursor:pointer;white-space:nowrap}
+.cat.on{background:#b08d68;color:#fff;border-color:#b08d68}
+.items{max-height:252px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;padding-right:1px}
+.item{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;border:1px solid #e6e2da;background:#fbfcfd;border-radius:9px;padding:7px 9px;cursor:pointer;color:#222b33}
+.item .nm{font-size:11px;font-weight:700;line-height:1.45;word-break:break-word}
+.item .pr{flex:none;font-size:11px;font-weight:800;color:#8c6f4d;white-space:nowrap}
+.item.sel{border-color:#b08d68;background:#f7f1ea;outline:1px solid #b08d68}
+.empty{font-size:11px;color:#8a949c;text-align:center;padding:16px 6px;line-height:1.7}
+.bar{width:min(320px,100vw);margin:6px auto 8px;padding:0 8px;display:flex;gap:5px}
+.bar button{height:32px;border-radius:8px;border:0;font-weight:800;font-size:11px;cursor:pointer}
+#send{flex:1;background:linear-gradient(120deg,#b08d68,#c9a87c);color:#fff;line-height:1.35;padding:2px 6px}
+#send:disabled{opacity:.4}
+#back{display:none;width:74px;background:#fff;border:1px solid #ddd4c6;color:#8c6f4d}
+.hidden{display:none!important}
+.msg{text-align:center;padding:14px 6px;line-height:1.8;font-size:12px}
+@media(prefers-reduced-motion:reduce){.track{transition:none}.panel{animation:none}}
 </style></head><body><main class="wrap">
-<div class="title">果沐美學</div><div class="sub">選日期預約 · 每日 11:00–21:00</div>
-<section id="cal" class="card">
- <div class="head"><button class="arrow" id="prevM">‹</button><b id="monthTitle"></b><button class="arrow" id="nextM">›</button></div>
+<div class="title">果沐美學</div><div class="sub">線上預約</div>
+<div class="steps" id="steps"><span id="step1" class="on">1　選日期</span><span id="step2">2　選項目</span></div>
+
+<section id="cal" class="card panel">
+ <div class="head"><button class="arrow" id="prevM" aria-label="上一個月">‹</button><b id="monthTitle"></b><button class="arrow" id="nextM" aria-label="下一個月">›</button></div>
  <div class="viewport" id="calView"><div class="track" id="calTrack"></div></div>
- <div class="hint" id="hint">選一天送出，業主會親自在官方 LINE 回覆妳。</div>
+ <div class="hint" id="hint">一次顯示一個月，左右鍵切換月份，點選想要的日期。</div>
 </section>
-<section id="done" class="card hidden"><div class="msg"><b style="font-size:15px">日期已送出</b><br><span id="doneText"></span><br><span class="sub">業主會親自回覆，請留意官方 LINE 訊息。</span></div></section>
+
+<section id="itemSec" class="card panel hidden">
+ <div class="picked" id="pickedDate"></div>
+ <div class="cats" id="cats"></div>
+ <div class="items" id="items"></div>
+ <div class="hint">選好項目送出，業主會親自在官方 LINE 回覆確認。</div>
+</section>
+
+<section id="done" class="card hidden"><div class="msg"><b style="font-size:15px">預約已送出</b><br><span id="doneText"></span><br><span class="sub" style="margin:0">業主確認後會親自回覆，請留意官方 LINE 訊息。</span></div></section>
 </main>
-<div class="bar" id="bar"><button id="send" disabled>先選日期</button></div>
+<div class="bar" id="bar"><button id="back">← 改日期</button><button id="send" disabled>先選日期</button></div>
 <script>
 const $=id=>document.getElementById(id),WD=['日','一','二','三','四','五','六'];
 let monthIdx=0,date='',profile=null,accepting=true,cfg={closedDates:[],weeklyOff:[]};
+let allItems=[],cat='',selItem=null,step=1;
 const now=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Taipei'}));
 const fmt=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const today=fmt(now);
+const fullDate=ds=>{const d=new Date(ds+'T12:00:00');return d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日（星期'+WD[d.getDay()]+'）'};
+const money=p=>p==null?'店家確認':'NT$'+Number(p).toLocaleString('zh-TW');
 const closed=ds=>cfg.closedDates?.includes(ds)||cfg.weeklyOff?.map(Number).includes(new Date(ds+'T12:00:00').getDay());
 function renderCal(){
  const track=$('calTrack');track.innerHTML='';
@@ -38,7 +86,7 @@ function renderCal(){
   for(let d=1;d<=days;d++){const ds=fmt(new Date(y,mo,d)),b=document.createElement('button');
    b.className='day'+(ds===today?' today':'')+(ds===date?' sel':'');b.textContent=d;
    b.disabled=!accepting||ds<today||closed(ds);
-   b.onclick=()=>{date=ds;renderCal();sync()};g.appendChild(b)}
+   b.onclick=()=>{date=ds;goStep(2)};g.appendChild(b)}
   track.appendChild(div)}
  moveMonth(false);
 }
@@ -52,22 +100,60 @@ $('nextM').onclick=()=>{if(monthIdx<3){monthIdx++;moveMonth()}};
 let sx=0;$('calView').addEventListener('touchstart',e=>sx=e.touches[0].clientX,{passive:true});
 $('calView').addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-sx;
  if(dx<-45&&monthIdx<3)monthIdx++;if(dx>45&&monthIdx>0)monthIdx--;moveMonth()},{passive:true});
-function sync(){$('send').disabled=!accepting||!date;
- $('send').textContent=!accepting?'目前暫停接客':date?('送出 '+date.slice(5).replace('-','/')+'（'+WD[new Date(date+'T12:00:00').getDay()]+'）'):'先選日期'}
+function renderItems(){
+ const cats=[...new Set(allItems.map(i=>i.cat).filter(Boolean))];
+ if(!cats.includes(cat))cat=cats[0]||'';
+ const cEl=$('cats');cEl.innerHTML='';
+ cats.forEach(c=>{const b=document.createElement('button');b.className='cat'+(c===cat?' on':'');
+  b.textContent=c;b.onclick=()=>{cat=c;renderItems()};cEl.appendChild(b)});
+ const list=$('items');list.innerHTML='';
+ const rows=allItems.filter(i=>i.cat===cat);
+ if(!rows.length){list.innerHTML='<div class="empty">項目載入中，請稍候。<br>若一直沒有出現，請直接私訊官方 LINE。</div>';return}
+ rows.forEach(i=>{const b=document.createElement('button');
+  b.className='item'+(selItem&&selItem.id===i.id?' sel':'');
+  const nm=document.createElement('span');nm.className='nm';
+  nm.textContent=(i.code?i.code+' ':'')+i.name;
+  const pr=document.createElement('span');pr.className='pr';pr.textContent=money(i.price);
+  b.append(nm,pr);b.onclick=()=>{selItem=i;renderItems();sync()};list.appendChild(b)});
+}
+function goStep(n){step=n;
+ $('cal').classList.toggle('hidden',n!==1);
+ $('itemSec').classList.toggle('hidden',n!==2);
+ $('step1').classList.toggle('on',n===1);
+ $('step2').classList.toggle('on',n===2);
+ $('back').style.display=n===2?'block':'none';
+ if(n===2){$('pickedDate').textContent='已選日期：'+fullDate(date);renderItems()}
+ const sec=n===1?$('cal'):$('itemSec');
+ sec.classList.remove('panel');void sec.offsetWidth;sec.classList.add('panel');
+ sync();
+}
+$('back').onclick=()=>{renderCal();goStep(1)};
+function sync(){$('send').disabled=!accepting||!date||(step===2&&!selItem);
+ $('send').textContent=!accepting?'目前暫停接客'
+  :step===1?'先選日期'
+  :selItem?('送出預約｜'+money(selItem.price))
+  :'請選一個項目'}
 $('send').onclick=async()=>{
+ if(step!==2||!date||!selItem)return;
  $('send').disabled=true;$('send').textContent='送出中…';
  const note=profile?('LINE userId：'+profile.userId):'';
- const r=await fetch('/api/bookings',{method:'POST',headers:{'content-type':'application/json'},
-  body:JSON.stringify({date,dateOnly:true,name:profile?.displayName||'LINE 客人',source:'line',note})});
- if(r.ok){$('cal').classList.add('hidden');$('bar').classList.add('hidden');
+ try{
+  const r=await fetch('/api/bookings',{method:'POST',headers:{'content-type':'application/json'},
+   body:JSON.stringify({date,dateOnly:true,itemIds:[selItem.id],
+    name:profile?.displayName||'LINE 客人',source:'line',note})});
+  if(!r.ok)throw new Error('bad');
+  $('itemSec').classList.add('hidden');$('bar').classList.add('hidden');$('steps').classList.add('hidden');
   $('done').classList.remove('hidden');
-  $('doneText').textContent=date+'（星期'+WD[new Date(date+'T12:00:00').getDay()]+'）'}
- else{alert('送出失敗，請直接私訊官方 LINE');sync()}
+  $('doneText').textContent=fullDate(date)+'｜'+selItem.name+'｜'+money(selItem.price);
+ }catch(e){alert('送出失敗，請直接私訊官方 LINE');sync()}
 };
 async function load(){
  try{const s=await fetch('/api/settings').then(r=>r.json());
   accepting=s.accepting;cfg={...cfg,...s.booking};
   if(!accepting)$('hint').textContent='目前暫停接客，請私訊官方 LINE。';
+ }catch(e){}
+ try{const d=await fetch('/api/items').then(r=>r.json());
+  allItems=(d.items||[]).filter(i=>i.active!==false&&i.active!==0);
  }catch(e){}
  renderCal();sync();
 }
