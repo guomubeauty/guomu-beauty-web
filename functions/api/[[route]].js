@@ -118,8 +118,9 @@ async function bookFromLine(env,ds,t,id,userId){
   const it=await env.DB.prepare("SELECT id,code,name,price FROM items WHERE id=? AND active=1").bind(id).first();
   if(!it) return [dateCard()];
   let name="LINE 客人";
-  if(userId && env.LINE_CHANNEL_ACCESS_TOKEN){
-    try{ const r=await fetch("https://api.line.me/v2/bot/profile/"+userId,{headers:{authorization:"Bearer "+env.LINE_CHANNEL_ACCESS_TOKEN}});
+  const profileToken=userId?await getLineAccessToken(env):null;
+  if(userId && profileToken){
+    try{ const r=await fetch("https://api.line.me/v2/bot/profile/"+userId,{headers:{authorization:"Bearer "+profileToken}});
       if(r.ok){ const p=await r.json(); if(p.displayName) name=String(p.displayName).slice(0,50); } }catch(e){}
   }
   const oid=uid(), itemText=(it.code?it.code+" ":"")+it.name;
@@ -166,10 +167,40 @@ function menuCard(){
     [txt("點下面直接在 LINE 裡預約、看價目，不用跳出去。",{size:"sm",color:LC.sub})],
     [msgBtn("線上預約","預約"),msgBtn("價目表","價目"),msgBtn("最新活動","活動"),msgBtn("店家資訊","資訊")]));
 }
+// Access token：有 LINE_CHANNEL_ACCESS_TOKEN 直接用；沒有則用 Channel ID＋Secret
+// 向 LINE OAuth 換 stateless channel access token，快取至過期前 60 秒。
+let _lineTokenCache=null; // {token, exp, key}
+let _lineTokenPromise=null;
+async function getLineAccessToken(env){
+  if(env.LINE_CHANNEL_ACCESS_TOKEN) return env.LINE_CHANNEL_ACCESS_TOKEN;
+  if(!env.LINE_CHANNEL_ID || !env.LINE_CHANNEL_SECRET) return null;
+  const key=String(env.LINE_CHANNEL_ID);
+  if(_lineTokenCache && _lineTokenCache.key===key && _lineTokenCache.exp>Date.now()+60_000)
+    return _lineTokenCache.token;
+  if(_lineTokenPromise) return _lineTokenPromise;
+  _lineTokenPromise=(async()=>{
+    try{
+      const r=await fetch("https://api.line.me/oauth2/v3/token",{method:"POST",
+        headers:{"content-type":"application/x-www-form-urlencoded"},
+        body:new URLSearchParams({grant_type:"client_credentials",
+          client_id:String(env.LINE_CHANNEL_ID),client_secret:String(env.LINE_CHANNEL_SECRET)}).toString()});
+      if(!r.ok) return null;
+      const d=await r.json();
+      if(!d.access_token) return null;
+      const ttl=Number(d.expires_in)>0?Number(d.expires_in):900;
+      _lineTokenCache={token:d.access_token,exp:Date.now()+ttl*1000,key};
+      return d.access_token;
+    }catch(e){ return null; }
+    finally{ _lineTokenPromise=null; }
+  })();
+  return _lineTokenPromise;
+}
 async function lineReply(env,replyToken,messages){
-  if(!replyToken || !env.LINE_CHANNEL_ACCESS_TOKEN) return;
+  if(!replyToken) return;
+  const token=await getLineAccessToken(env);
+  if(!token) return;
   await fetch("https://api.line.me/v2/bot/message/reply",{method:"POST",
-    headers:{"content-type":"application/json",authorization:"Bearer "+env.LINE_CHANNEL_ACCESS_TOKEN},
+    headers:{"content-type":"application/json",authorization:"Bearer "+token},
     body:JSON.stringify({replyToken,messages:Array.isArray(messages)?messages:[messages]})});
 }
 async function verifyLineSignature(env,rawBody,signature){
@@ -201,7 +232,8 @@ async function handleLineEvent(env,ev){
     return lineReply(env,ev.replyToken,menuCard());
   }
 }
-export const _lineTest = { dateCard, slotsCard, catCard, itemsCard, confirmCard, bookFromLine, priceCard, promoCard, infoCard, menuCard, verifyLineSignature, handleLineEvent };
+export const _lineTest = { dateCard, slotsCard, catCard, itemsCard, confirmCard, bookFromLine, priceCard, promoCard, infoCard, menuCard, verifyLineSignature, handleLineEvent, getLineAccessToken, lineReply,
+  _resetTokenCache(){ _lineTokenCache=null; _lineTokenPromise=null; } };
 
 const uid = () => "x" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const clean = (v, n = 200) => String(v ?? "").trim().slice(0, n);
