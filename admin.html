@@ -258,12 +258,12 @@ details.help summary{cursor:pointer;color:var(--gold);padding:6px 0}
 <section class="page" id="page-settings">
 <h2>設定</h2>
 <div class="card"><h2 style="font-size:16.5px">新訂單通知</h2>
-<p class="muted" id="notifyText">開啟後，客人從官方 LINE 預約進來，後台馬上跳通知。</p>
+<p class="muted" id="notifyText">開啟後，客人預約進來，手機馬上跳 APP 通知，後台關閉也會跳。</p>
 <div class="row"><button class="btn" id="notifyBtn">開啟通知</button><button class="btn ghost" id="soundBtn">聲音：開</button><button class="btn ghost" id="installBtn" hidden>加入主畫面</button></div>
 <details class="help"><summary>加入主畫面變 APP「預約管理」</summary>
 <p>iPhone：Safari 開後台 → 分享 → 加入主畫面，再從主畫面圖示打開按「開啟通知」。<br>
 Android：Chrome 開後台 → 選單 → 加入主畫面／安裝應用程式。<br>
-後台關閉時不會即時跳通知，重新打開會顯示未讀新訂單。</p></details></div>
+開啟通知後，後台關閉也會跳 APP 通知；點通知直接進訂單。iPhone 一定要先加入主畫面、從主畫面圖示打開再按開啟通知。</p></details></div>
 <div class="card"><h2 style="font-size:16.5px">更改後台密碼</h2><div class="grid">
 <label>舊密碼<input id="oldPw" type="password" placeholder="舊密碼" autocomplete="current-password"></label>
 <label>新密碼（至少 6 字）<input id="newPw" type="password" placeholder="新密碼" autocomplete="new-password"></label>
@@ -307,7 +307,7 @@ async function api(path,opt={}){const r=await fetch(path,{...opt,headers:{"conte
 async function checkSetup(){const s=await fetch("/api/admin/status").then(r=>r.json());if(!s.configured)$("loginTitle").textContent="首次設定後台密碼（至少 6 字）";return s.configured}
 $("loginBtn").onclick=async()=>{try{const configured=await checkSetup();const d=await fetch(configured?"/api/admin/login":"/api/admin/setup",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({password:$("pw").value})}).then(r=>r.json());if(!d.token)throw new Error(d.error||"登入失敗");token=d.token;sessionStorage.setItem("guomu-admin-token",token);load()}catch(e){$("loginMsg").textContent=e.message}};
 $("pw").addEventListener("keydown",e=>{if(e.key==="Enter")$("loginBtn").click()});
-async function load(){try{data=await api("/api/admin/data");$("login").hidden=true;$("app").hidden=false;$("bottomNav").hidden=false;$("acceptPill").hidden=false;showPage(curPage,false);render()}catch(e){$("login").hidden=false;$("app").hidden=true;$("bottomNav").hidden=true;$("acceptPill").hidden=true}}
+async function load(){try{data=await api("/api/admin/data");if(typeof ensurePush==="function")ensurePush(false);$("login").hidden=true;$("app").hidden=false;$("bottomNav").hidden=false;$("acceptPill").hidden=false;showPage(curPage,false);render()}catch(e){$("login").hidden=false;$("app").hidden=true;$("bottomNav").hidden=true;$("acceptPill").hidden=true}}
 /* 分頁切換：頁面都在 DOM 裡，只切顯示，不重抓資料、不閃 */
 function showPage(p,scroll=true){curPage=p;sessionStorage.setItem("guomu-admin-page",p);
  document.querySelectorAll(".page").forEach(s=>s.classList.toggle("on",s.id==="page-"+p));
@@ -459,11 +459,41 @@ let soundOn=localStorage.getItem("guomu-sound")!=="off";
 const paintSound=()=>$("soundBtn").textContent="聲音："+(soundOn?"開":"關");paintSound();
 $("soundBtn").onclick=()=>{soundOn=!soundOn;localStorage.setItem("guomu-sound",soundOn?"on":"off");paintSound();if(soundOn)beep()};
 function beep(){if(!soundOn)return;try{const ctx=new(window.AudioContext||window.webkitAudioContext)();[880,1174].forEach((f,i)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;o.connect(g);g.connect(ctx.destination);g.gain.setValueAtTime(.12,ctx.currentTime+i*.16);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+i*.16+.35);o.start(ctx.currentTime+i*.16);o.stop(ctx.currentTime+i*.16+.4)})}catch(e){}}
-function paintNotify(){$("notifyBtn").textContent=("Notification" in window&&Notification.permission==="granted")?"通知已開啟 · 測試":"開啟通知"}
+let pushSynced=false;
+const urlB64ToBytes=b64=>{const pad="=".repeat((4-b64.length%4)%4);const raw=atob((b64+pad).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(raw,c=>c.charCodeAt(0))};
+async function currentSub(){try{const reg=swReg||await navigator.serviceWorker.ready;return await reg.pushManager.getSubscription()}catch(e){return null}}
+async function paintNotify(){const sub=("Notification" in window&&Notification.permission==="granted")?await currentSub():null;
+ $("notifyBtn").textContent=sub?"APP 通知已開啟 · 測試":"開啟 APP 通知";
+ $("notifyText").textContent=sub?"APP 推播已開啟：客人預約進來手機馬上跳通知，後台關閉也會跳。":"開啟後，客人預約進來，手機馬上跳 APP 通知，後台關閉也會跳。"}
 paintNotify();
-$("notifyBtn").onclick=async()=>{if(!("Notification" in window)){alert("這個瀏覽器不支援通知，iPhone 請先加入主畫面再從圖示打開");return}
- if(Notification.permission!=="granted")await Notification.requestPermission();paintNotify();
- if(Notification.permission==="granted")showNotify("預約管理","通知開啟成功，新預約進來會跳出來提醒妳。");else alert("通知被拒絕，請到手機設定允許「預約管理」通知")};
+// 訂閱 APP 推播並同步到伺服器（後台關閉也跳）；已訂閱就只同步一次
+async function ensurePush(force){
+ if(!token||!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window))return false;
+ if(Notification.permission!=="granted")return false;
+ if(pushSynced&&!force)return true;
+ try{
+  const reg=swReg||await navigator.serviceWorker.ready;swReg=reg;
+  const {publicKey}=await api("/api/admin/push/public-key");
+  let sub=await reg.pushManager.getSubscription();
+  if(sub){const cur=sub.options&&sub.options.applicationServerKey?new Uint8Array(sub.options.applicationServerKey):null;
+   const want=urlB64ToBytes(publicKey);
+   if(!cur||cur.length!==want.length||cur.some((v,i)=>v!==want[i])){await sub.unsubscribe().catch(()=>{});sub=null}}
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlB64ToBytes(publicKey)});
+  await api("/api/admin/push/subscribe",{method:"POST",body:JSON.stringify(sub.toJSON())});
+  pushSynced=true;paintNotify();return true;
+ }catch(e){return false}
+}
+$("notifyBtn").onclick=async()=>{
+ if(!("Notification" in window)||!("serviceWorker" in navigator)||!("PushManager" in window)){alert("這個瀏覽器不支援 APP 推播。iPhone 請先用 Safari 加入主畫面，再從主畫面「預約管理」圖示打開，按開啟通知。");return}
+ if(!token){alert("請先登入後台，再開啟通知");return}
+ if(Notification.permission!=="granted")await Notification.requestPermission();
+ if(Notification.permission!=="granted"){alert("通知被拒絕，請到手機設定允許「預約管理」通知");paintNotify();return}
+ const ok=await ensurePush(true);
+ if(!ok){alert("APP 推播訂閱失敗，請確認已從主畫面圖示打開後台，再按一次開啟通知");return}
+ try{const r=await api("/api/admin/push/test",{method:"POST",body:"{}"});
+  if(!r.sent)showNotify("預約管理","通知開啟成功，新預約進來會跳出來提醒妳。");
+ }catch(e){showNotify("預約管理","通知開啟成功，新預約進來會跳出來提醒妳。")}
+ paintNotify()};
 function showNotify(title,body){const opt={body,icon:"/icons/icon-192.png",badge:"/icons/icon-192.png",tag:"guomu-order",renotify:true};
  if(swReg&&swReg.showNotification)swReg.showNotification(title,opt).catch(()=>{try{new Notification(title,opt)}catch(e){}});
  else try{new Notification(title,opt)}catch(e){}}
@@ -496,7 +526,7 @@ async function pollOrders(){if(!token||polling||document.hidden)return;polling=t
 setInterval(pollOrders,20000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)pollOrders()});
 addEventListener("focus",pollOrders);
-if(navigator.serviceWorker)navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.type==="open-orders"){hideToast();markSeen();showPage("orders")}});
+if(navigator.serviceWorker)navigator.serviceWorker.addEventListener("message",e=>{if(!e.data)return;if(e.data.type==="open-orders"){hideToast();markSeen();showPage("orders")}if(e.data.type==="push-resubscribe"){pushSynced=false;ensurePush(true)}});
 
 checkSetup();if(token)load().then(()=>{baselineDone=true;paintBadge()});
 </script></body></html>
