@@ -62,7 +62,7 @@ body{margin:0;font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif;
  <div class="promos" id="promos"></div>
  <div class="cats" id="cats"></div>
  <div class="items" id="items"></div>
- <div class="hint">選好項目送出，業主會親自在官方 LINE 回覆確認。</div>
+ <input id="guestName" placeholder="您的名字（必填，業主才知道是誰）" style="width:100%;margin-top:6px;padding:8px 10px;border:1px solid #ddd4c6;border-radius:8px;font-size:12px;background:#fff"><div class="hint">選好項目送出，業主會親自在官方 LINE 回覆確認。</div>
 </section>
 
 <section id="done" class="card hidden"><div class="msg"><b style="font-size:15px">預約已送出</b><br><span id="doneText"></span><br><span class="sub" style="margin:0">業主確認後會親自回覆，請留意官方 LINE 訊息。</span></div></section>
@@ -167,16 +167,23 @@ function sync(){$('send').disabled=!accepting||!date||!selItem;
 $('send').onclick=async()=>{
  if(!date||!selItem)return;
  try{await profileReady}catch(e){}
+ const guestName=($('guestName').value||'').trim()||profile?.displayName||'';
+ if(!guestName){alert('請先填您的名字，業主才知道是誰預約');$('guestName').focus();return}
  $('send').disabled=true;$('send').textContent='送出中…';
  const note=[profile?('LINE userId：'+profile.userId):'',selPromo?('優惠活動：'+selPromo.title+(selPromo.big?' '+selPromo.big:'')):''].filter(Boolean).join('；');
  try{
   const r=await fetch('/api/bookings',{method:'POST',headers:{'content-type':'application/json'},
    body:JSON.stringify({date,dateOnly:true,itemIds:[selItem.id],
-    name:profile?.displayName||'LINE 客人',source:'line',note})});
+    name:guestName,lineUserId:profile?.userId||'',source:'line',note})});
+  const rd=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error('bad');
+  // 把訂單編號送回官方 LINE 聊天室：後端用訊息事件拿到正確的客人識別碼與名字綁定訂單，
+  // 之後業主勾「已預約」才能推播回傳（LIFF 與官方帳號不同 provider，識別碼不能直接推播）
+  let linked=false;if(window.liff&&liff.isInClient()&&rd.id){try{await liff.sendMessages([{type:'text',text:'預約已送出｜訂單編號：'+rd.id+'｜'+guestName+'｜'+fullDate(date)+'｜'+selItem.name}]);linked=true}catch(e){}}
+  if(!linked&&rd.id)$('doneText').dataset.extra='請回到官方 LINE 傳送：訂單編號：'+rd.id+'，業主確認後才能回傳給您。';
   $('itemSec').classList.add('hidden');$('bar').classList.add('hidden');$('steps').classList.add('hidden');
   $('done').classList.remove('hidden');
-  $('doneText').textContent=fullDate(date)+'｜'+selItem.name+'｜'+money(selItem.price)+(selPromo?'｜優惠：'+selPromo.title:'');
+  $('doneText').textContent=fullDate(date)+'｜'+selItem.name+'｜'+money(selItem.price)+(selPromo?'｜優惠：'+selPromo.title:'')+($('doneText').dataset.extra?'\n'+$('doneText').dataset.extra:'');
  }catch(e){alert('送出失敗，請直接私訊官方 LINE');sync()}
 };
 async function load(){
@@ -193,7 +200,9 @@ async function load(){
  goStep(1);
 }
 const profileReady=(async()=>{if(window.liff){try{await liff.init({liffId:'2013246996-PixtEsdg'});
-  if(!liff.isLoggedIn()&&liff.isInClient()){liff.login();return}
-  if(liff.isLoggedIn())profile=await liff.getProfile()}catch(e){}}})();
-profileReady.then(()=>load());
+  if(!liff.isLoggedIn()&&liff.isInClient()){liff.login({redirectUri:location.href});return}
+  if(liff.isLoggedIn()){try{profile=await liff.getProfile()}catch(e){}
+   if(!profile){try{const tk=liff.getDecodedIDToken();if(tk)profile={userId:tk.sub,displayName:tk.name||''}}catch(e){}}}
+ }catch(e){}}})();
+profileReady.then(()=>{if(profile&&profile.displayName)$('guestName').value=profile.displayName;load()});
 </script></body></html>
