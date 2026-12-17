@@ -2565,7 +2565,7 @@ function renderMenu(){
   list.forEach(function(i){
    var price=(i.price===null||i.price===""||i.price===undefined)?'<span class="mi-price ask">預約諮詢</span>':'<span class="mi-price"><small>NT$</small> '+Number(i.price).toLocaleString("zh-TW")+"</span>";
    html+='<div class="mi" data-mi="'+i.id+'" role="button" tabindex="0" aria-label="看'+esc(i.name)+'詳情"><span class="mi-code">'+esc(i.code||"·")+'</span><div><h4>'+esc(i.name)+"</h4>"+(i.desc?"<p>"+esc(i.desc)+"</p>":"")+'<span class="mi-more">點看詳情 ›</span></div>'+price+
-   '<a class="add-btn line-book" style="text-decoration:none;text-align:center" target="_blank" rel="noopener" href="https://line.me/R/oaMessage/@jfd3341c/?'+encodeURIComponent("預約 "+((i.code?i.code+" ":"")+i.name))+'">LINE 預約</a></div>";
+   '<a class="add-btn line-book" style="text-decoration:none;text-align:center" target="_blank" rel="noopener" href="https://line.me/R/oaMessage/@jfd3341c/?'+encodeURIComponent("預約 "+((i.code?i.code+" ":"")+i.name))+'">LINE 預約</a></div>';
   });
   html+="</div>";
  });
