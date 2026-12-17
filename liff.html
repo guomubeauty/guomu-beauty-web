@@ -1,0 +1,109 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>果沐美學｜線上預約</title>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif;background:linear-gradient(160deg,#f3f6f8,#eef1f3 55%,#f7f1ea);color:#222b33}
+.wrap{width:min(320px,100vw);margin:auto;padding:6px 8px 0}.brand{display:none}.title{font-family:"Noto Serif TC",serif;font-size:15px;font-weight:900;margin:0;display:inline}.sub{font-size:9px;color:#7d8891;display:inline;margin-left:6px}
+.steps{display:flex;gap:3px;margin:5px 0 5px}.steps span{flex:1;text-align:center;font-size:9px;padding:3px 0;border-radius:99px;background:#fff8;color:#8a949c;border:1px solid #e3e7ea}.steps .on{background:#b08d68;color:#fff;border-color:#b08d68;font-weight:700}
+.card{background:#fffffff2;border:1px solid #e6e2da;border-radius:12px;padding:6px;box-shadow:0 6px 18px #7a6a5514;overflow:hidden}
+.head{display:flex;align-items:center;justify-content:space-between;margin-bottom:3px}.head b{font-size:12px}.arrow{width:22px;height:22px;border-radius:50%;border:1px solid #ddd4c6;background:#f7f3ee;color:#8c6f4d;font-size:14px;line-height:1}.arrow:disabled{opacity:.25}
+.viewport{overflow:hidden;touch-action:pan-y}.track{display:flex;transition:transform .42s cubic-bezier(.32,.72,0,1);will-change:transform}.month{min-width:100%}
+.week,.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}.week span{text-align:center;font-size:8px;color:#b08d68;font-weight:700;padding:0}.day{height:23px;border:0;border-radius:6px;background:#eef2f5;font-size:10px;padding:0;color:#33404a}.day.today{background:#b08d68;color:#fff;font-weight:800}.day.sel{outline:2px solid #8c6f4d;background:#f3e7d7;font-weight:800}.day:disabled{background:transparent;color:#c7ced4}
+.tabs{display:flex;gap:3px;overflow-x:auto;padding:0 0 4px;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.tab{white-space:nowrap;border:1px solid #e0d8ca;background:#f7f3ee;border-radius:99px;padding:3px 7px;font-size:10px;color:#6f6252}.tab.on{background:#b08d68;color:#fff;font-weight:700}
+.times{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;max-height:112px;overflow:auto}.time{height:25px;border:1px solid #e2e7ea;background:#f4f7f8;border-radius:7px;font-size:10px;padding:0}.time.sel{background:#b08d68;color:#fff;font-weight:800}.time:disabled{opacity:.28;text-decoration:line-through}
+.items{max-height:150px;overflow:auto}.item{width:100%;display:flex;justify-content:space-between;gap:8px;text-align:left;border:0;border-bottom:1px solid #eee7dc;background:transparent;padding:5px 2px;font-size:10px}.item small{display:block;color:#8a949c;margin-top:2px}.item .p{color:#9a764e;font-weight:800;white-space:nowrap}.item.sel{background:#f7efe3;border-radius:10px}
+input{width:100%;padding:6px;border:1px solid #e0e5e8;border-radius:9px;margin:4px 0;font-size:12px}.summary{font-size:11px;line-height:1.55}.hint{font-size:9px;color:#8a949c;margin-top:3px}
+.bar{width:min(320px,100vw);margin:6px auto 8px;padding:0 8px;display:flex;gap:6px}.bar button{height:30px;border-radius:8px;border:1px solid #ddd4c6;background:#fff;padding:0 10px;font-size:11px}.bar .next{flex:1;background:#b08d68;color:#fff;border:0;font-weight:800}.bar button:disabled{opacity:.4}
+.hidden{display:none}.card{animation:slideIn .38s cubic-bezier(.32,.72,0,1)}@keyframes slideIn{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.card{animation:none}.track{transition:none}}.msg{text-align:center;padding:18px 6px;line-height:1.8}
+</style></head><body><main class="wrap">
+<div class="brand">GUOMU BEAUTY</div><div class="title">果沐美學</div><div class="sub">線上預約 · 每日 11:00–21:00 · 預約制</div>
+<div class="steps"><span data-s="0" class="on">1 選日期</span><span data-s="1">2 選時間</span><span data-s="2">3 選項目</span><span data-s="3">4 確認</span></div>
+
+<section id="p0" class="card">
+ <div class="head"><button class="arrow" id="prevM">‹</button><b id="monthTitle"></b><button class="arrow" id="nextM">›</button></div>
+ <div class="viewport" id="calView"><div class="track" id="calTrack"></div></div>
+ <div class="hint">點一天，馬上切換到那天的時間。灰色為休息／已滿。</div>
+</section>
+
+<section id="p1" class="card hidden">
+ <div class="head"><b id="timeTitle">選時間</b><span class="sub" id="timeCount"></span></div>
+ <div class="tabs" id="periodTabs"></div><div class="times" id="times"></div>
+ <div class="hint">時間即時扣掉已被預約時段；點時間直接選項目。</div>
+</section>
+
+<section id="p2" class="card hidden"><div class="head"><b>選項目</b><span class="sub">價格與後台同步</span></div>
+<div class="tabs" id="catTabs"></div><div class="items" id="items"></div></section>
+
+<section id="p3" class="card hidden"><div class="head"><b>確認預約</b></div><div class="summary" id="summary"></div>
+<input id="name" placeholder="稱呼"><input id="phone" placeholder="手機（方便店家聯絡）" inputmode="tel">
+<div class="hint">送出後為待店家確認，Uc 確認後會在官方 LINE 回覆。</div></section>
+<section id="done" class="card hidden"><div class="msg"><b style="font-size:16px">預約已送出</b><br><span id="doneText"></span><br><span class="sub">待店家確認，請留意官方 LINE 回覆。</span></div></section>
+</main>
+<div class="bar" id="bar"><button id="back" disabled>上一步</button><button class="next" id="next" disabled>下一步</button></div>
+<script>
+const $=id=>document.getElementById(id), WD=['日','一','二','三','四','五','六'];
+let step=0, monthIdx=0, date='', time='', item=null, period='下午', profile=null;
+let cfg={open:'11:00',close:'20:30',step:30,closedDates:[],blocked:[],weeklyOff:[]}, accepting=true, booked=new Set(), allItems=[], cat='';
+const now=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Taipei'}));
+const fmt=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=fmt(now), mins=t=>{const[a,b]=t.split(':').map(Number);return a*60+b};
+const money=p=>p==null?'店家確認':'NT$'+Number(p).toLocaleString();
+function slots(){const o=[];for(let m=mins(cfg.open);m<=mins(cfg.close);m+=Number(cfg.step)||30)o.push(String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'));return o}
+function closed(ds){return cfg.closedDates?.includes(ds)||cfg.weeklyOff?.map(Number).includes(new Date(ds+'T12:00:00').getDay())}
+function blocked(ds,t){return closed(ds)||cfg.blocked?.some(b=>b.date===ds&&(!b.time||b.time===t))}
+function avail(ds){return slots().filter(t=>!booked.has(ds+' '+t)&&!blocked(ds,t)&&!(ds===today&&mins(t)<=now.getHours()*60+now.getMinutes()))}
+function renderCal(){
+ const track=$('calTrack');track.innerHTML='';
+ for(let mi=0;mi<4;mi++){const first=new Date(now.getFullYear(),now.getMonth()+mi,1),y=first.getFullYear(),mo=first.getMonth(),days=new Date(y,mo+1,0).getDate();
+  const div=document.createElement('div');div.className='month';
+  div.innerHTML='<div class="week">'+WD.map(w=>'<span>'+w+'</span>').join('')+'</div><div class="grid"></div>';
+  const g=div.querySelector('.grid');
+  for(let i=0;i<first.getDay();i++)g.appendChild(document.createElement('span'));
+  for(let d=1;d<=days;d++){const ds=fmt(new Date(y,mo,d)),b=document.createElement('button');b.className='day'+(ds===today?' today':'')+(ds===date?' sel':'');b.textContent=d;b.disabled=ds<today||!avail(ds).length;b.onclick=()=>{date=ds;time='';renderCal();renderTimes();step=1;sync()};g.appendChild(b)}
+  track.appendChild(div)}
+ moveMonth(false);
+}
+function moveMonth(anim=true){const first=new Date(now.getFullYear(),now.getMonth()+monthIdx,1);$('monthTitle').textContent=first.getFullYear()+'年'+(first.getMonth()+1)+'月';$('prevM').disabled=monthIdx===0;$('nextM').disabled=monthIdx===3;const t=$('calTrack');t.style.transition=anim?'transform .42s cubic-bezier(.32,.72,0,1)':'none';t.style.transform='translateX(-'+monthIdx*100+'%)'}
+$('prevM').onclick=()=>{if(monthIdx>0){monthIdx--;moveMonth()}};$('nextM').onclick=()=>{if(monthIdx<3){monthIdx++;moveMonth()}};
+let sx=0;$('calView').addEventListener('touchstart',e=>sx=e.touches[0].clientX,{passive:true});
+$('calView').addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-sx;if(dx<-45&&monthIdx<3)monthIdx++;if(dx>45&&monthIdx>0)monthIdx--;moveMonth()},{passive:true});
+function renderTimes(){
+ const periods=[['上午',0,720],['下午',720,1080],['晚上',1080,1440]], list=date?avail(date):[];
+ $('timeTitle').textContent=date?date.slice(5).replace('-','/')+' 選時間':'先選日期';$('timeCount').textContent=date?'共 '+list.length+' 個可選':'';
+ $('periodTabs').innerHTML=periods.map(([n])=>'<button class="tab'+(period===n?' on':'')+'" data-p="'+n+'">'+n+' '+list.filter(t=>{const p=periods.find(x=>x[0]===n);return mins(t)>=p[1]&&mins(t)<p[2]}).length+'</button>').join('');
+ document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{period=b.dataset.p;renderTimes()});
+ const p=periods.find(x=>x[0]===period), show=slots().filter(t=>mins(t)>=p[1]&&mins(t)<p[2]);
+ $('times').innerHTML=show.map(t=>'<button class="time'+(time===t?' sel':'')+'" data-t="'+t+'" '+(list.includes(t)?'':'disabled')+'>'+t+'</button>').join('')||'<span class="sub">此時段已滿</span>';
+ document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{time=b.dataset.t;renderTimes();step=2;sync()});
+}
+function renderItems(){
+ const cats=[...new Set(allItems.filter(i=>i.active).map(i=>i.cat))];if(!cat)cat=cats[0];
+ $('catTabs').innerHTML=cats.map(c=>'<button class="tab'+(cat===c?' on':'')+'" data-c="'+c+'">'+c+'</button>').join('');
+ document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{cat=b.dataset.c;renderItems()});
+ $('items').innerHTML=allItems.filter(i=>i.active&&i.cat===cat).map(i=>'<button class="item'+(item?.id===i.id?' sel':'')+'" data-id="'+i.id+'"><span>'+(i.code?i.code+' ':'')+i.name+'<small>'+(i.desc||'')+'</small></span><span class="p">'+money(i.price)+'</span></button>').join('');
+ document.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{item=allItems.find(i=>i.id===b.dataset.id);renderItems();sync()});
+}
+function sync(){
+ document.querySelectorAll('.steps span').forEach((e,i)=>e.classList.toggle('on',i===step));
+ [0,1,2,3].forEach(i=>$('p'+i).classList.toggle('hidden',i!==step));
+ $('back').disabled=step===0;$('next').textContent=step===3?'送出預約':'下一步';
+ $('next').disabled=!accepting||(step===0&&!date)||(step===1&&!time)||(step===2&&!item);
+ if(step===3&&item)$('summary').innerHTML='項目：'+(item.code?item.code+' ':'')+item.name+'<br>日期：'+date+'（'+WD[new Date(date+'T12:00:00').getDay()]+'） '+time+'<br>金額：'+money(item.price)+'<br>地點：果沐美學 · 竹南大埔';
+}
+$('back').onclick=()=>{step--;sync()};
+$('next').onclick=async()=>{
+ if(step<3){step++;sync();return}
+ $('next').disabled=true;$('next').textContent='送出中…';
+ const note=profile?('LINE userId：'+profile.userId):'';
+ const r=await fetch('/api/bookings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({date,time,itemIds:[item.id],name:$('name').value||profile?.displayName||'LINE 客人',phone:$('phone').value,source:'line',note})});
+ const d=await r.json().catch(()=>({}));
+ if(r.ok){$('p3').classList.add('hidden');$('bar').classList.add('hidden');$('done').classList.remove('hidden');$('doneText').textContent=date+' '+time+' · '+item.name}
+ else{alert(d.message||'此時段剛被預約，請換一個時間');await load();step=1;time='';renderCal();renderTimes();sync()}
+};
+async function load(){
+ const [s,i,b]=await Promise.all([fetch('/api/settings').then(r=>r.json()),fetch('/api/items').then(r=>r.json()),fetch('/api/slots').then(r=>r.json())]);
+ accepting=s.accepting;cfg={...cfg,...s.booking};allItems=i.items;booked=new Set(b.booked.map(x=>x.date+' '+x.time));
+ if(!accepting)document.querySelector('.sub').textContent='目前暫停接客，請稍後再來或私訊官方 LINE。';
+ renderCal();renderTimes();renderItems();sync();
+}
+(async()=>{const id=new URLSearchParams(location.search).get('liffId');if(id&&window.liff){try{await liff.init({liffId:id});if(liff.isLoggedIn())profile=await liff.getProfile()}catch(e){}}load()})();
+</script></body></html>
