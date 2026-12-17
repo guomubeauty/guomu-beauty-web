@@ -84,20 +84,18 @@ async function dateCard(env){
   const cfg=await bookingConfig(env), allSlots=slotList(cfg);
   const now=taipeiNow(), today=fmtDate(now), nowMin=now.getHours()*60+now.getMinutes();
   const end=new Date(now); end.setDate(now.getDate()+BOOK_DAYS-1);
-  const bookedCount={};
+  const bookedSet=new Set();
   if(env && env.DB){
     const {results}=await env.DB.prepare(
-      "SELECT slot_date,COUNT(*) AS n FROM orders WHERE status IN ('待確認','已預約') AND slot_date>=? AND slot_date<=? GROUP BY slot_date")
+      "SELECT slot_date,slot_time FROM orders WHERE status IN ('待確認','已預約') AND slot_date>=? AND slot_date<=?")
       .bind(today,fmtDate(end)).all();
-    for(const r of results) bookedCount[r.slot_date]=Number(r.n)||0;
+    for(const r of results) bookedSet.add(r.slot_date+" "+r.slot_time);
   }
   const pages=[["本週","今天起 7 天"],["下週","再往後 7 天"]].map(([title,sub],page)=>{
     const cells=[];
     for(let i=page*7;i<page*7+7;i++){
       const d=new Date(now); d.setDate(now.getDate()+i); const ds=fmtDate(d);
-      let remain=dayClosed(cfg,ds)?0:allSlots.filter(t=>!slotBlocked(cfg,ds,t)).length-(bookedCount[ds]||0);
-      if(i===0){ remain-=allSlots.filter(t=>mins(t)<=nowMin&&!slotBlocked(cfg,ds,t)).length; }
-      remain=Math.max(0,remain);
+      const remain=dayClosed(cfg,ds)?0:allSlots.filter(t=>!slotBlocked(cfg,ds,t)&&!bookedSet.has(ds+" "+t)&&(i>0||mins(t)>nowMin)).length;
       const label=(i===0?"今天 ":i===1?"明天 ":"")+dateLabel(ds)+(remain?` 剩${remain}`:" 已滿");
       cells.push(btn(label,"a=slots&d="+ds, i===0?"primary":"secondary"));
     }
@@ -164,7 +162,8 @@ async function confirmCard(env,ds,t,id){
 async function bookFromLine(env,ds,t,id,userId){
   if(!(await isAccepting(env))) return [pausedCard()];
   const cfg=await bookingConfig(env);
-  if(!validBookDate(ds)||!slotList(cfg).includes(t)||slotBlocked(cfg,ds,t)) return [{type:"text",text:"這個時段目前不開放預約，請換一個時間。"},await dateCard(env)];
+  const now=taipeiNow();
+  if(!validBookDate(ds)||!slotList(cfg).includes(t)||slotBlocked(cfg,ds,t)||(ds===fmtDate(now)&&mins(t)<=now.getHours()*60+now.getMinutes())) return [{type:"text",text:"這個時段目前不開放預約，請換一個時間。"},await dateCard(env)];
   const taken=await env.DB.prepare("SELECT id FROM orders WHERE slot_date=? AND slot_time=? AND status IN ('待確認','已預約')").bind(ds,t).first();
   if(taken){ const c=await slotsCard(env,ds); return [{type:"text",text:"這個時段剛被預約走了，請換一個時間。"},c]; }
   const it=await env.DB.prepare("SELECT id,code,name,price FROM items WHERE id=? AND active=1").bind(id).first();
@@ -332,7 +331,8 @@ export async function onRequest({ request, env, params }) {
       const date = clean(b.date, 10), time = clean(b.time, 5);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return json({ error: "日期時間不正確" }, 400);
       const cfg=await bookingConfig(env);
-      if(!slotList(cfg).includes(time)||slotBlocked(cfg,date,time)) return json({error:"slot_closed",message:"此時段不開放預約"},403);
+      const now=taipeiNow();
+      if(!validBookDate(date)||!slotList(cfg).includes(time)||slotBlocked(cfg,date,time)||(date===fmtDate(now)&&mins(time)<=now.getHours()*60+now.getMinutes())) return json({error:"slot_closed",message:"此時段不開放預約"},403);
       const taken = await env.DB.prepare(
         "SELECT id FROM orders WHERE slot_date=? AND slot_time=? AND status IN ('待確認','已預約')").bind(date, time).first();
       if (taken) return json({ error: "slot_taken" }, 409);
@@ -466,7 +466,13 @@ export async function onRequest({ request, env, params }) {
       if (route.startsWith("admin/orders/") && method === "PUT") {
         const b=await request.json(); const st=clean(b.status,10);
         if(!["待確認","已預約","已完成","取消"].includes(st)) return json({error:"狀態不正確"},400);
-        await env.DB.prepare("UPDATE orders SET status=? WHERE id=?").bind(st,clean(route.slice(13),40)).run(); return json({ok:true,status:st});
+        const oid=clean(route.slice(13),40);
+        if(["待確認","已預約"].includes(st)){
+          const cur=await env.DB.prepare("SELECT slot_date,slot_time FROM orders WHERE id=?").bind(oid).first();
+          if(cur){const taken=await env.DB.prepare("SELECT id FROM orders WHERE slot_date=? AND slot_time=? AND status IN ('待確認','已預約') AND id<>?").bind(cur.slot_date,cur.slot_time,oid).first();
+          if(taken)return json({error:"slot_taken",message:"同時段已有其他預約，不能改回此狀態"},409);}
+        }
+        await env.DB.prepare("UPDATE orders SET status=? WHERE id=?").bind(st,oid).run(); return json({ok:true,status:st});
       }
       if (route === "admin/state" && method === "PUT") {
         const s = await request.json();
