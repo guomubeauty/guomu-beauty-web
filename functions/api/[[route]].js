@@ -453,9 +453,15 @@ async function vapidJwt(env,endpoint){
   const sig=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},key,new TextEncoder().encode(head+"."+body));
   return {jwt:head+"."+body+"."+b64uEnc(sig),publicKey};
 }
+// RFC 5869 HKDF-Expand：只能用 PRK 做 HMAC 展開，不可再跑一次 HKDF-Extract。
+// 舊版用 WebCrypto HKDF（salt 空）等於多做一次 extract，手機收到推播也解不開、完全不跳。
 async function hkdfExpand(prk,info,len){
-  const key=await crypto.subtle.importKey("raw",prk,{name:"HKDF"},false,["deriveBits"]);
-  return new Uint8Array(await crypto.subtle.deriveBits({name:"HKDF",hash:"SHA-256",salt:new Uint8Array(0),info},key,len*8));
+  const out=[];let t=new Uint8Array(0),done=0;
+  for(let i=1;done<len;i++){
+    t=await hmacBytes(prk,new Uint8Array([...t,...info,i]));
+    out.push(t);done+=t.length;
+  }
+  return new Uint8Array(out.flatMap(x=>[...x])).slice(0,len);
 }
 async function hmacBytes(keyBytes,data){
   const key=await crypto.subtle.importKey("raw",keyBytes,{name:"HMAC",hash:"SHA-256"},false,["sign"]);
@@ -489,16 +495,18 @@ async function sendPushTo(env,sub,payload){
     "content-encoding":"aes128gcm","content-type":"application/octet-stream",
     "ttl":"86400","urgency":"high","topic":"guomu-order"},body});
   if(r.status===404||r.status===410){try{await env.DB.prepare("DELETE FROM push_subscriptions WHERE endpoint=?").bind(sub.endpoint).run()}catch(e){}}
-  return r.ok;
+  let host="";try{host=new URL(sub.endpoint).host}catch(e){}
+  return {ok:r.ok,status:r.status,host};
 }
 async function sendAdminPush(env,payload){
   try{
     await ensurePushTables(env);
     const {results}=await env.DB.prepare("SELECT endpoint,p256dh,auth FROM push_subscriptions").all();
-    if(!results.length) return 0;
+    if(!results.length) return {sent:0,total:0,statuses:[]};
     const settled=await Promise.allSettled(results.map(sub=>sendPushTo(env,sub,payload)));
-    return settled.filter(x=>x.status==="fulfilled"&&x.value).length;
-  }catch(e){return 0}
+    const statuses=settled.map(x=>x.status==="fulfilled"?x.value:{ok:false,status:0,host:"",error:String(x.reason&&x.reason.message||x.reason||"send failed").slice(0,120)});
+    return {sent:statuses.filter(x=>x.ok).length,total:results.length,statuses};
+  }catch(e){return {sent:0,total:0,statuses:[],error:String(e&&e.message||e).slice(0,160)}}
 }
 function orderPushPayload(o){
   const hasTime=/^\d{2}:\d{2}$/.test(o.slot_time||"");
@@ -633,25 +641,27 @@ export async function onRequest({ request, env, params, waitUntil }) {
       }
       if (route === "admin/push/status" && method === "GET") {
         await ensurePushTables(env);
-        const c=await env.DB.prepare("SELECT COUNT(*) AS n FROM push_subscriptions").first();
-        return json({subscriptions:c?Number(c.n):0});
+        const {results}=await env.DB.prepare("SELECT endpoint,created_at FROM push_subscriptions ORDER BY created_at DESC").all();
+        const hosts=[...new Set(results.map(r=>{try{return new URL(r.endpoint).host}catch(e){return ""}}).filter(Boolean))];
+        return json({subscriptions:results.length,hosts,latest:results[0]?results[0].created_at:null});
       }
       if (route === "admin/push/subscribe" && method === "POST") {
         await ensurePushTables(env);const b=await request.json();
-        const endpoint=clean(b.endpoint,1000),p256dh=clean(b.keys&&b.keys.p256dh,300),auth=clean(b.keys&&b.keys.auth,300);
-        if(!/^https:\/\//.test(endpoint)||!p256dh||!auth)return json({error:"訂閱資料不正確"},400);
+        const endpoint=clean(b.endpoint,2048),p256dh=clean(b.keys&&b.keys.p256dh,512),auth=clean(b.keys&&b.keys.auth,512);
+        let keyOk=false;try{keyOk=b64uDec(p256dh).length===65&&b64uDec(p256dh)[0]===4&&b64uDec(auth).length===16}catch(e){}
+        if(!/^https:\/\//.test(endpoint)||!keyOk)return json({error:"訂閱資料不正確"},400);
         await env.DB.prepare("INSERT INTO push_subscriptions (endpoint,p256dh,auth,created_at) VALUES (?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET p256dh=excluded.p256dh,auth=excluded.auth")
           .bind(endpoint,p256dh,auth,new Date().toISOString()).run();
         return json({ok:true});
       }
       if (route === "admin/push/unsubscribe" && method === "POST") {
         await ensurePushTables(env);const b=await request.json();
-        await env.DB.prepare("DELETE FROM push_subscriptions WHERE endpoint=?").bind(clean(b.endpoint,1000)).run();
+        await env.DB.prepare("DELETE FROM push_subscriptions WHERE endpoint=?").bind(clean(b.endpoint,2048)).run();
         return json({ok:true});
       }
       if (route === "admin/push/test" && method === "POST") {
-        const sent=await sendAdminPush(env,{title:"預約管理｜通知測試",body:"APP 推播開啟成功，新預約進來會跳出來提醒妳。",url:"/admin.html",tag:"guomu-test"});
-        return json({ok:true,sent});
+        const result=await sendAdminPush(env,{title:"預約管理｜通知測試",body:"APP 推播開啟成功，新預約進來會跳出來提醒妳。",url:"/admin.html",tag:"guomu-test-"+Date.now()});
+        return json({ok:result.sent>0,...result});
       }
       if (route === "admin/password" && method === "PUT") {
         const b=await request.json();const hash=await passwordHash(env);
