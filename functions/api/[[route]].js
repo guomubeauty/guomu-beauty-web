@@ -206,6 +206,7 @@ async function bookFromLine(env,ds,t,id,userId){
   const exist=await env.DB.prepare("SELECT id FROM customers WHERE name=?").bind(name).first();
   if(!exist && name!=="LINE 客人") await env.DB.prepare("INSERT INTO customers (id,name,phone,note) VALUES (?,?,?,?)").bind(uid(),name,"","由官方 LINE 預約自動建立").run();
   const result={customerName:name,itemText,ds,t,price:it.price,status:"待確認",orderId:oid};
+  await sendAdminPush(env,orderPushPayload({id:oid,customer:name,item:itemText,amount:it.price||0,slot_date:ds,slot_time:t}));
   return [{type:"text",text:bookingResultText(result)},bookingResultCard(result)];
 }
 // 價目卡資料：讀後台啟用中項目，依分類分組（後台改價/停用即時同步）；舊 Flex 卡刪除時此函式曾被誤刪，導致價目菜單點了沒反應，勿刪
@@ -424,10 +425,94 @@ async function handleLineEvent(env,ev){
 export const _lineTest = { bookingEntryCard, BOOKING_URI, BOOKING_ITEM_FIRST_URI, confirmCard, bookFromLine, priceCard, promoCard, infoCard, menuCard, pausedCard, bookingResultCard, bookingResultText, googleCalendarUrl, icsUrl, buildIcs, calendarButtons, fullDateLabel, linePush, notifyOrderConfirmed, lineUserIdFromNote, isAccepting, verifyLineSignature, handleLineEvent, getLineAccessToken, lineReply, richMenuPayload, createRichMenu,
   _resetTokenCache(){ _lineTokenCache=null; _lineTokenPromise=null; } };
 
+
+// ===== 後台 APP 推播（Web Push / VAPID）=====
+// 業主把後台加入主畫面「預約管理」並開啟通知後，訂閱存在 D1；
+// 新訂單進來由伺服器推播，APP 關閉也會跳通知。VAPID 金鑰自動產生存 D1 settings，不進程式碼。
+const b64uEnc=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const b64uDec=str=>{const b=String(str).replace(/-/g,"+").replace(/_/g,"/");const pad=b.length%4?"=".repeat(4-b.length%4):"";return Uint8Array.from(atob(b+pad),c=>c.charCodeAt(0))};
+async function ensurePushTables(env){await env.DB.prepare("CREATE TABLE IF NOT EXISTS push_subscriptions (endpoint TEXT PRIMARY KEY, p256dh TEXT, auth TEXT, created_at TEXT)").run()}
+async function vapidKeys(env){
+  await ensurePushTables(env);
+  const pub=await getSetting(env,"vapid_public",null), priv=await getSetting(env,"vapid_private_jwk",null);
+  if(pub&&priv) return {publicKey:pub,privateJwk:JSON.parse(priv)};
+  const kp=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"]);
+  const rawPub=await crypto.subtle.exportKey("raw",kp.publicKey);
+  const jwk=await crypto.subtle.exportKey("jwk",kp.privateKey);
+  const publicKey=b64uEnc(rawPub);
+  await env.DB.prepare("INSERT INTO settings (key,value) VALUES ('vapid_public',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(publicKey).run();
+  await env.DB.prepare("INSERT INTO settings (key,value) VALUES ('vapid_private_jwk',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(JSON.stringify(jwk)).run();
+  return {publicKey,privateJwk:jwk};
+}
+async function vapidJwt(env,endpoint){
+  const {publicKey,privateJwk}=await vapidKeys(env);
+  const aud=new URL(endpoint).origin;
+  const head=b64uEnc(new TextEncoder().encode(JSON.stringify({typ:"JWT",alg:"ES256"})));
+  const body=b64uEnc(new TextEncoder().encode(JSON.stringify({aud,exp:Math.floor(Date.now()/1000)+12*3600,sub:"https://uc0981878909.com"})));
+  const key=await crypto.subtle.importKey("jwk",privateJwk,{name:"ECDSA",namedCurve:"P-256"},false,["sign"]);
+  const sig=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},key,new TextEncoder().encode(head+"."+body));
+  return {jwt:head+"."+body+"."+b64uEnc(sig),publicKey};
+}
+async function hkdfExpand(prk,info,len){
+  const key=await crypto.subtle.importKey("raw",prk,{name:"HKDF"},false,["deriveBits"]);
+  return new Uint8Array(await crypto.subtle.deriveBits({name:"HKDF",hash:"SHA-256",salt:new Uint8Array(0),info},key,len*8));
+}
+async function hmacBytes(keyBytes,data){
+  const key=await crypto.subtle.importKey("raw",keyBytes,{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC",key,data));
+}
+// RFC 8291 aes128gcm 加密
+async function encryptPush(sub,payloadText){
+  const clientPub=b64uDec(sub.p256dh), authSecret=b64uDec(sub.auth);
+  const eph=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);
+  const serverPub=new Uint8Array(await crypto.subtle.exportKey("raw",eph.publicKey));
+  const clientKey=await crypto.subtle.importKey("raw",clientPub,{name:"ECDH",namedCurve:"P-256"},false,[]);
+  const shared=new Uint8Array(await crypto.subtle.deriveBits({name:"ECDH",public:clientKey},eph.privateKey,256));
+  const prkKey=await hmacBytes(authSecret,shared);
+  const keyInfo=new Uint8Array([...new TextEncoder().encode("WebPush: info\0"),...clientPub,...serverPub]);
+  const ikm=await hkdfExpand(prkKey,keyInfo,32);
+  const salt=crypto.getRandomValues(new Uint8Array(16));
+  const prk=await hmacBytes(salt,ikm);
+  const cek=await hkdfExpand(prk,new TextEncoder().encode("Content-Encoding: aes128gcm\0"),16);
+  const nonce=await hkdfExpand(prk,new TextEncoder().encode("Content-Encoding: nonce\0"),12);
+  const plain=new Uint8Array([...new TextEncoder().encode(payloadText),2]);
+  const aesKey=await crypto.subtle.importKey("raw",cek,{name:"AES-GCM"},false,["encrypt"]);
+  const cipher=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv:nonce},aesKey,plain));
+  const rs=new Uint8Array(4);new DataView(rs.buffer).setUint32(0,4096);
+  return new Uint8Array([...salt,...rs,serverPub.length,...serverPub,...cipher]);
+}
+async function sendPushTo(env,sub,payload){
+  const {jwt,publicKey}=await vapidJwt(env,sub.endpoint);
+  const body=await encryptPush(sub,JSON.stringify(payload));
+  const r=await fetch(sub.endpoint,{method:"POST",headers:{
+    "authorization":"vapid t="+jwt+", k="+publicKey,
+    "content-encoding":"aes128gcm","content-type":"application/octet-stream",
+    "ttl":"86400","urgency":"high","topic":"guomu-order"},body});
+  if(r.status===404||r.status===410){try{await env.DB.prepare("DELETE FROM push_subscriptions WHERE endpoint=?").bind(sub.endpoint).run()}catch(e){}}
+  return r.ok;
+}
+async function sendAdminPush(env,payload){
+  try{
+    await ensurePushTables(env);
+    const {results}=await env.DB.prepare("SELECT endpoint,p256dh,auth FROM push_subscriptions").all();
+    if(!results.length) return 0;
+    const settled=await Promise.allSettled(results.map(sub=>sendPushTo(env,sub,payload)));
+    return settled.filter(x=>x.status==="fulfilled"&&x.value).length;
+  }catch(e){return 0}
+}
+function orderPushPayload(o){
+  const hasTime=/^\d{2}:\d{2}$/.test(o.slot_time||"");
+  const when=o.slot_date?fullDateLabel(o.slot_date)+(hasTime?" "+o.slot_time:" 待回覆確認時間"):"";
+  return {title:"新預約進來了｜預約管理",
+    body:(o.customer||"LINE 客人")+" · "+(o.item||"")+(when?"\n預約時間："+when:"")+(o.amount?"\n金額："+money(o.amount):""),
+    url:"/admin.html",tag:"guomu-order-"+(o.id||""),orderId:o.id||""};
+}
+export const _pushTest={vapidKeys,encryptPush,sendAdminPush,orderPushPayload,b64uEnc,b64uDec};
+
 const uid = () => "x" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const clean = (v, n = 200) => String(v ?? "").trim().slice(0, n);
 
-export async function onRequest({ request, env, params }) {
+export async function onRequest({ request, env, params, waitUntil }) {
   if (!env.DB) return json({ error: "D1 binding DB 未設定" }, 500);
   const route = (params.route || []).join("/");
   const method = request.method;
@@ -512,6 +597,8 @@ export async function onRequest({ request, env, params }) {
       if (!exist && name !== "LINE 客人")
         await env.DB.prepare("INSERT INTO customers (id,name,phone,note) VALUES (?,?,?,?)")
           .bind(uid(), name, phone, "由預約訂單自動建立").run();
+      const pushPromise=sendAdminPush(env,orderPushPayload({id,customer:name,item:itemText,amount:total,slot_date:date,slot_time:time}));
+      if(waitUntil) waitUntil(pushPromise); else await pushPromise;
       return json({ ok: true, id, total });
     }
     if (route === "admin/status" && method === "GET")
@@ -540,6 +627,31 @@ export async function onRequest({ request, env, params }) {
       if (route === "admin/rich-menu" && method === "POST") {
         try { return json({ ok: true, ...(await createRichMenu(env, new URL(request.url).origin)) }); }
         catch (e) { return json({ error: String(e && e.message || e) }, 502); }
+      }
+      if (route === "admin/push/public-key" && method === "GET") {
+        const {publicKey}=await vapidKeys(env);return json({publicKey});
+      }
+      if (route === "admin/push/status" && method === "GET") {
+        await ensurePushTables(env);
+        const c=await env.DB.prepare("SELECT COUNT(*) AS n FROM push_subscriptions").first();
+        return json({subscriptions:c?Number(c.n):0});
+      }
+      if (route === "admin/push/subscribe" && method === "POST") {
+        await ensurePushTables(env);const b=await request.json();
+        const endpoint=clean(b.endpoint,1000),p256dh=clean(b.keys&&b.keys.p256dh,300),auth=clean(b.keys&&b.keys.auth,300);
+        if(!/^https:\/\//.test(endpoint)||!p256dh||!auth)return json({error:"訂閱資料不正確"},400);
+        await env.DB.prepare("INSERT INTO push_subscriptions (endpoint,p256dh,auth,created_at) VALUES (?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET p256dh=excluded.p256dh,auth=excluded.auth")
+          .bind(endpoint,p256dh,auth,new Date().toISOString()).run();
+        return json({ok:true});
+      }
+      if (route === "admin/push/unsubscribe" && method === "POST") {
+        await ensurePushTables(env);const b=await request.json();
+        await env.DB.prepare("DELETE FROM push_subscriptions WHERE endpoint=?").bind(clean(b.endpoint,1000)).run();
+        return json({ok:true});
+      }
+      if (route === "admin/push/test" && method === "POST") {
+        const sent=await sendAdminPush(env,{title:"預約管理｜通知測試",body:"APP 推播開啟成功，新預約進來會跳出來提醒妳。",url:"/admin.html",tag:"guomu-test"});
+        return json({ok:true,sent});
       }
       if (route === "admin/password" && method === "PUT") {
         const b=await request.json();const hash=await passwordHash(env);
