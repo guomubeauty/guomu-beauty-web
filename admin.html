@@ -75,7 +75,7 @@ label input,label select,label textarea{margin-top:4px;color:var(--ink)}
 .datehead::after{content:"";flex:1;border-top:1px solid var(--line)}
 .order{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:8px 0;box-shadow:0 4px 16px rgba(122,96,58,.05)}
 .order .main{display:flex;align-items:center;gap:12px}
-.order .time{flex:none;text-align:center;min-width:52px}
+.order .time{flex:none;text-align:center;min-width:76px}.order .time span{display:block}
 .order .time b{display:block;font-size:19px;line-height:1.1;font-weight:700}
 .order .time span{font-size:11px;color:var(--sub)}
 .order .who{min-width:0;flex:1}
@@ -299,6 +299,10 @@ const todayStr=()=>new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Taipei"
 const WD=["日","一","二","三","四","五","六"];
 const addDays=(ds,n)=>{const d=new Date(ds+"T12:00:00");d.setDate(d.getDate()+n);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const dLabel=ds=>{const t=todayStr();const d=new Date(ds+"T12:00:00");const base=(d.getMonth()+1)+"/"+d.getDate()+"（"+WD[d.getDay()]+"）";return ds===t?"今天 "+base:ds===addDays(t,1)?"明天 "+base:base};
+const clockLabel=t=>{const m=/^(\d{1,2}):(\d{2})$/.exec(String(t||""));if(!m)return null;const h=+m[1],ap=h<12?"上午":h<18?"下午":"晚上",h12=h%12||12;return ap+h12+"點"+m[2]+"分（"+String(h).padStart(2,"0")+":"+m[2]+"）"};
+const timeLabel=o=>clockLabel(oTime(o))||"待回覆確認時間";
+const fullWhen=o=>{const d=new Date(oDate(o)+"T12:00:00");return d.getFullYear()+"年"+(d.getMonth()+1)+"月"+d.getDate()+"日（星期"+WD[d.getDay()]+"）"+timeLabel(o)};
+const sentLabel=o=>{if(!o.created_at)return"";const d=new Date(o.created_at);if(isNaN(d))return"";const t=d.toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour:"2-digit",minute:"2-digit",hour12:false});return clockLabel(t)||t};
 async function api(path,opt={}){const r=await fetch(path,{...opt,headers:{"content-type":"application/json",authorization:"Bearer "+token,...(opt.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||r.status);return d}
 async function checkSetup(){const s=await fetch("/api/admin/status").then(r=>r.json());if(!s.configured)$("loginTitle").textContent="首次設定後台密碼（至少 6 字）";return s.configured}
 $("loginBtn").onclick=async()=>{try{const configured=await checkSetup();const d=await fetch(configured?"/api/admin/login":"/api/admin/setup",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({password:$("pw").value})}).then(r=>r.json());if(!d.token)throw new Error(d.error||"登入失敗");token=d.token;sessionStorage.setItem("guomu-admin-token",token);load()}catch(e){$("loginMsg").textContent=e.message}};
@@ -347,7 +351,7 @@ const stTag=st=>st==="待確認"?'<span class="tag rose">待確認</span>':st===
 $("orders").innerHTML=orders.length?[...groups.entries()].map(([ds,list])=>
 `<div class="datehead"><b>${esc(dLabel(ds))}</b><span>${list.length} 筆 · NT$${list.filter(o=>o.status!=="取消").reduce((a,o)=>a+Number(o.amount||0),0).toLocaleString()}</span></div>`+
 list.map(o=>`<div class="order"><div class="main">
-<div class="time"><b>${esc(oTime(o))}</b><span>${esc(ds.slice(5).replace("-","/"))}</span></div>
+<div class="time"><b>${esc(clockLabel(oTime(o))?oTime(o):"待回覆")}</b><span>${esc(clockLabel(oTime(o))?timeLabel(o).split("（")[0]:"確認時間")}</span><span>${esc(ds.slice(5).replace("-","/"))}</span></div>
 <div class="who"><b>${esc(o.customer)}</b><div class="it">${esc(o.item)}</div></div>
 <div class="amt">NT$${Number(o.amount||0).toLocaleString()}</div></div>
 <div class="meta">${stTag(o.status)}<span class="tag">${esc(o.source||"後台新增")}</span>${o.category&&o.category!=="未分類"?`<span class="tag">${esc(o.category)}</span>`:""}${o.phone?`<a href="tel:${esc(o.phone)}">☎ ${esc(o.phone)}</a>`:""}</div>
@@ -361,10 +365,10 @@ list.map(o=>`<div class="order"><div class="main">
 <div><span>項目</span><em>${esc(o.item||"—")}</em></div>
 <div><span>分類</span><em>${esc(o.category||"未分類")}</em></div>
 <div><span>金額</span><em>NT$${Number(o.amount||0).toLocaleString()}</em></div>
-<div><span>日期時間</span><em>${esc(oDate(o))} ${esc(oTime(o))}</em></div>
+<div class="full"><span>預約時間</span><em><b>${esc(fullWhen(o))}</b></em></div>
 <div><span>狀態</span><em>${esc(o.status)}</em></div>
 <div><span>來源</span><em>${esc(o.source||"後台新增")}</em></div>
-<div><span>建立時間</span><em>${esc(fmtDT(o.created_at))}</em></div>
+<div><span>送出時間</span><em>${esc(fmtDT(o.created_at))}${sentLabel(o)?"（"+esc(sentLabel(o))+"）":""}</em></div>
 <div><span>備註</span><em>${esc(o.note||"—")}</em></div>
 </div></div>`).join("")).join(""):'<div class="empty">這個範圍目前沒有預約</div>';
 document.querySelectorAll("[data-order]").forEach(sel=>sel.onchange=async()=>{try{await api("/api/admin/orders/"+encodeURIComponent(sel.dataset.order),{method:"PUT",body:JSON.stringify({status:sel.value})});load()}catch(e){alert(e.message);load()}});
@@ -422,8 +426,8 @@ return `<div class="listrow"><div class="main"><div class="who"><b>${esc(c.name)
 <div class="it">${c.phone?esc(c.phone):"未留電話"} · 已完成 ${done.length} 次 · 累計 NT$${spent.toLocaleString()}</div></div>
 <span class="tag">${valid.length} 次預約</span></div>
 <div class="detail" style="border-top:0;margin-top:6px;padding-top:0">
-<div><span>下一筆</span><em>${next?esc(dLabel(oDate(next))+" "+oTime(next)):"無"}</em></div>
-<div><span>最近一筆</span><em>${last?esc(dLabel(oDate(last))+" "+oTime(last)):"—"}</em></div>
+<div><span>下一筆</span><em>${next?esc(fullWhen(next)):"無"}</em></div>
+<div><span>最近一筆</span><em>${last?esc(fullWhen(last)):"—"}</em></div>
 <div class="full"><span>做過項目</span><em>${esc(did.join("、")||"—")}</em></div>
 ${c.note?`<div class="full"><span>備註</span><em>${esc(c.note)}</em></div>`:""}
 </div></div>`}).join(""):'<div class="empty">尚無客人資料</div>';
@@ -483,10 +487,10 @@ async function pollOrders(){if(!token||polling||document.hidden)return;polling=t
   const incoming=(fresh.orders||[]).filter(o=>!oldIds.has(o.id));
   data=fresh;render();paintBadge();
   if(baselineDone&&incoming.length){const o=incoming[0];
-   const when=dLabel(oDate(o))+" "+oTime(o);
-   toast(`<b>新預約進來了</b><br>${esc(o.customer)} · ${esc(o.item)}<br>${esc(when)}（點我看訂單）`);
+   const when=fullWhen(o);
+   toast(`<b>新預約進來了</b><br>${esc(o.customer)} · ${esc(o.item)}<br><b>預約時間：${esc(when)}</b>${sentLabel(o)?`<br>客人送出：${esc(sentLabel(o))}`:""}<br>（點我看訂單）`);
    beep();if("Notification" in window&&Notification.permission==="granted")
-    showNotify("新預約｜預約管理",`${o.customer} ${o.item} ${when}`);}
+    showNotify("新預約｜預約管理",`${o.customer} ${o.item}｜預約時間：${when}`);}
   baselineDone=true;
  }catch(e){}finally{polling=false}}
 setInterval(pollOrders,20000);
