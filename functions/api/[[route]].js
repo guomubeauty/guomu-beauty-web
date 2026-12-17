@@ -207,6 +207,14 @@ async function bookFromLine(env,ds,t,id,userId){
   const result={customerName:name,itemText,ds,t,price:it.price,status:"待確認",orderId:oid};
   return [{type:"text",text:bookingResultText(result)},bookingResultCard(result)];
 }
+// 價目卡資料：讀後台啟用中項目，依分類分組（後台改價/停用即時同步）；舊 Flex 卡刪除時此函式曾被誤刪，導致價目菜單點了沒反應，勿刪
+async function groupedItems(env){
+  const {results}=await env.DB.prepare("SELECT id,cat,code,name,price,desc,sort FROM items WHERE active=1 ORDER BY sort").all();
+  const groups=[],byCat=new Map();
+  for(const it of results){ if(!byCat.has(it.cat)){const g={cat:it.cat,items:[]};byCat.set(it.cat,g);groups.push(g);} byCat.get(it.cat).items.push(it); }
+  return {groups,total:results.length};
+}
+function shortCat(cat){ return String(cat||"").replace(/系列$/,"").slice(0,14); }
 async function priceCard(env,ci,page=0){
   const {groups,total}=await groupedItems(env), PER=6, bubbles=[];
   const promos=await listPromos(env,true);
@@ -316,9 +324,9 @@ function richMenuPayload(){
   return {size:{width:2500,height:1430},selected:true,name:"果沐美學白金選單",chatBarText:"選單",areas:[
     {bounds:{x:0,y:0,width:840,height:1430},action:{type:"uri",label:"果沐美學官網",uri:"https://uc0981878909.com"}},
     {bounds:{x:840,y:0,width:830,height:715},action:{type:"uri",label:"線上預約",uri:"https://liff.line.me/2013246996-PixtEsdg"}},
-    {bounds:{x:1670,y:0,width:830,height:715},action:{type:"message",label:"價目菜單",text:"價目"}},
+    {bounds:{x:1670,y:0,width:830,height:715},action:{type:"postback",label:"價目菜單",data:"a=price"}},
     {bounds:{x:840,y:715,width:830,height:715},action:{type:"postback",label:"最新活動",data:"a=promo"}},
-    {bounds:{x:1670,y:715,width:830,height:715},action:{type:"message",label:"店家資訊",text:"資訊"}}]};
+    {bounds:{x:1670,y:715,width:830,height:715},action:{type:"postback",label:"店家資訊",data:"a=info"}}]};
 }
 async function createRichMenu(env,origin){
   const token=await getLineAccessToken(env);
