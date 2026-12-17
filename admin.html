@@ -16,6 +16,11 @@ input,select,textarea{width:100%;padding:11px;border:1px solid var(--line);borde
 .badge{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 7px;border-radius:999px;background:var(--rose);color:#fff;font-size:14px;vertical-align:middle}
 #toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,140%);z-index:99;width:min(92vw,430px);background:#3a332c;color:#f7f3ee;border:1px solid var(--gold);border-radius:16px;padding:16px 18px;box-shadow:0 18px 44px rgba(58,51,44,.35);transition:transform .35s cubic-bezier(.32,.72,0,1);cursor:pointer}
 #toast.show{transform:translate(-50%,0)}#toast b{color:#e8cf9f}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.stat{background:linear-gradient(150deg,#fff,#f3eee5);border:1px solid var(--line);border-radius:16px;padding:16px 12px;text-align:center}.stat b{display:block;font-size:28px;color:var(--gold);line-height:1.1}.stat span{font-size:13px;color:var(--sub)}
+.detail{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 16px;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line);font-size:14px}.detail div span{display:block;color:var(--sub);font-size:12px;letter-spacing:.08em}.detail a{color:var(--gold)}
+.filters button{padding:8px 14px}.filters button.active{background:var(--ink)}#orderSearch{max-width:280px}
+.cust{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.cust .card{margin:0}.summary{font-size:14px;color:var(--sub)}
+@media(max-width:640px){.stats{grid-template-columns:repeat(2,1fr)}.detail{grid-template-columns:1fr 1fr}header{align-items:start}h1{font-size:32px}}
 @media(max-width:640px){table,thead,tbody,tr,td{display:block}thead{display:none}td{border:0;padding:4px 0}tr{border-bottom:1px solid var(--line);padding:10px 0}}
 </style></head><body><div class="wrap">
 <header><div><div class="en">GUOMU BEAUTY · ADMIN</div><h1>預約管理 <span id="unreadBadge" class="badge" hidden>0</span></h1><div class="muted">預約、接客、項目價格以後台為主，同步官網與官方 LINE 小卡。</div></div><a class="btn ghost" href="/" style="text-decoration:none;color:var(--ink)">回官網</a></header>
@@ -25,7 +30,10 @@ input,select,textarea{width:100%;padding:11px;border:1px solid var(--line);borde
 <section class="card"><div class="row"><div class="grow"><h2 style="margin:0">新訂單通知</h2><p class="muted" id="notifyText">開啟後，客人從官方 LINE 預約進來，後台馬上跳通知。</p></div>
 <button id="notifyBtn">開啟通知</button><button class="ghost" id="soundBtn">聲音：開</button><button class="ghost" id="installBtn" hidden>加入主畫面</button></div>
 <p class="muted">加入主畫面變 APP「預約管理」：iPhone 用 Safari 開後台 → 分享 → 加入主畫面；Android 用 Chrome 開後台 → 選單 → 加入主畫面／安裝應用程式。iPhone 通知要先加入主畫面，再從主畫面圖示打開後台按「開啟通知」才會跳；後台關閉時不會即時跳，重新打開會顯示未讀新訂單。</p></section>
-<section><h2>預約訂單管理</h2><div class="card"><div class="grid">
+<section><h2>今日總覽</h2><div id="dashboard" class="stats"></div><p class="summary" id="dashNote"></p></section>
+<section><h2>預約訂單管理</h2><div class="row filters" style="margin-bottom:10px">
+<button class="ghost" data-filter="today">今日</button><button class="ghost active" data-filter="future">未來預約</button><button class="ghost" data-filter="pending">待確認</button><button class="ghost" data-filter="all">全部（含過去）</button>
+<input id="orderSearch" placeholder="搜尋客人／電話／項目"></div><div class="card"><div class="grid">
 <input id="oCustomer" placeholder="客人稱呼"><input id="oItem" placeholder="項目"><input id="oDate" type="date"><input id="oTime" type="time" step="1800"><input id="oAmount" type="number" min="0" placeholder="金額"><input id="oPhone" placeholder="電話"><input id="oNote" placeholder="備註">
 <select id="oStatus"><option>待確認</option><option>已預約</option><option>已完成</option><option>取消</option></select></div>
 <div class="row" style="margin-top:10px"><button id="saveOrder">新增訂單</button><button class="ghost" id="clearOrder">清空</button><span class="muted">刪除後時段釋放，LINE 與官網同步可再約</span></div></div><div id="orders"></div></section>
@@ -35,35 +43,65 @@ input,select,textarea{width:100%;padding:11px;border:1px solid var(--line);borde
 <label>每週休息<select id="bWeeklyOff" multiple size="4"><option value="0">週日</option><option value="1">週一</option><option value="2">週二</option><option value="3">週三</option><option value="4">週四</option><option value="5">週五</option><option value="6">週六</option></select></label></div>
 <label>休息日／封鎖整天（每行一個日期）<textarea id="bClosed" rows="3" placeholder="2026-12-25"></textarea></label>
 <label>封鎖特定時段（每行：日期 時間）<textarea id="bBlocked" rows="3" placeholder="2026-12-25 14:00"></textarea></label>
-<div class="row" style="margin-top:10px"><button id="saveBooking">儲存時段設定</button><span class="muted">超出範圍、休息日、封鎖時段，LINE 卡片不顯示不可約</span></div></div></section>
+<p class="summary" id="bookingSummary"></p><div class="row" style="margin-top:10px"><button id="saveBooking">儲存時段設定</button><span class="muted">超出範圍、休息日、封鎖時段，LINE 卡片不顯示不可約</span></div></div></section>
 <section><h2>活動管理</h2><div class="card"><div class="grid">
 <input id="pTitle" placeholder="活動標題"><input id="pBig" placeholder="大字價格／折扣"><input id="pStart" type="date"><input id="pEnd" type="date"><input id="pImage" placeholder="圖片文字／關鍵字"><input id="pSort" type="number" placeholder="排序"></div>
 <textarea id="pContent" rows="3" placeholder="活動內容" style="margin-top:10px"></textarea>
-<div class="row" style="margin-top:10px"><button id="savePromo">新增活動</button><button class="ghost" id="clearPromo">清空</button><span class="muted">後台打活動，官網活動頁與 LINE 活動卡同步顯示</span></div></div><div id="promos"></div></section>
+<div class="row" style="margin-top:10px"><button id="savePromo">新增活動</button><button class="ghost" id="clearPromo">清空</button><span class="muted">後台打活動，官網活動頁與 LINE 活動卡同步顯示</span></div></div><p class="summary" id="promoSummary"></p><div id="promos"></div></section>
 <section><h2>項目與價格</h2><div class="card"><div class="grid">
 <input id="iCat" placeholder="分類"><input id="iCode" placeholder="代號（可空）"><input id="iName" placeholder="項目名稱"><input id="iPrice" type="number" min="0" placeholder="價格（空＝店家確認）"><input id="iDesc" placeholder="介紹"><input id="iSort" type="number" placeholder="排序">
-</div><div class="row" style="margin-top:10px"><button id="saveItem">新增項目</button><button class="ghost" id="clearItem">清空</button><span class="muted">改完官網與 LINE 價目卡即時同步</span></div></div><div id="items"></div></section>
+</div><div class="row" style="margin-top:10px"><button id="saveItem">新增項目</button><button class="ghost" id="clearItem">清空</button><span class="muted">改完官網與 LINE 價目卡即時同步</span></div></div><p class="summary" id="itemSummary"></p><div id="items"></div></section>
 <section><h2>更改後台密碼</h2><div class="card"><div class="grid"><input id="oldPw" type="password" placeholder="舊密碼" autocomplete="current-password"><input id="newPw" type="password" placeholder="新密碼（至少 6 字）" autocomplete="new-password"><input id="newPw2" type="password" placeholder="再輸入一次新密碼" autocomplete="new-password"></div><div class="row" style="margin-top:10px"><button id="changePw">更改密碼</button><span class="muted">改完會登出，用新密碼重新登入</span></div></div></section>
-<section><h2>客人列表</h2><div id="customers" class="card"></div></section>
+<section><h2>客人檔案</h2><p class="summary" id="custSummary"></p><div id="customers" class="cust"></div></section>
 </main></div><div id="toast" role="alert"></div>
 <script>
-const $=id=>document.getElementById(id);let token=sessionStorage.getItem("guomu-admin-token")||"",data=null,editId="",editOrderId="",editPromoId="";
+const $=id=>document.getElementById(id);let token=sessionStorage.getItem("guomu-admin-token")||"",data=null,editId="",editOrderId="",editPromoId="",orderFilter="future";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtDT=v=>{if(!v)return"—";const d=new Date(v);return isNaN(d)?String(v).replace("T"," ").slice(0,16):d.toLocaleString("zh-TW",{timeZone:"Asia/Taipei",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false})};
+const oDate=o=>o.slot_date||String(o.when||"").slice(0,10),oTime=o=>o.slot_time||String(o.when||"").slice(11,16);
 async function api(path,opt={}){const r=await fetch(path,{...opt,headers:{"content-type":"application/json",authorization:"Bearer "+token,...(opt.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||r.status);return d}
 async function checkSetup(){const s=await fetch("/api/admin/status").then(r=>r.json());if(!s.configured)$("loginTitle").textContent="首次設定後台密碼（至少 6 字）";return s.configured}
 $("loginBtn").onclick=async()=>{try{const configured=await checkSetup();const d=await fetch(configured?"/api/admin/login":"/api/admin/setup",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({password:$("pw").value})}).then(r=>r.json());if(!d.token)throw new Error(d.error||"登入失敗");token=d.token;sessionStorage.setItem("guomu-admin-token",token);load()}catch(e){$("loginMsg").textContent=e.message}};
 async function load(){try{data=await api("/api/admin/data");$("login").hidden=true;$("app").hidden=false;render()}catch(e){$("login").hidden=false;$("app").hidden=true}}
 function render(){const on=data.accepting!==false;$("acceptBtn").textContent=on?"接客中 · 點我暫停":"暫停接客 · 點我開啟";$("acceptBtn").className="switch "+(on?"on":"off");$("acceptText").textContent=on?"客人可在官方 LINE 預約。":"LINE 預約卡顯示暫停接客，官網預約鈕同步暫停，不可訂。";
 const today=new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Taipei"});
-const orders=(data.orders||[]).filter(o=>(o.slot_date||String(o.when||"").slice(0,10))>=today);
-$("orders").innerHTML=orders.length?orders.map(o=>`<div class="card"><div class="row"><b>${esc(o.slot_date||String(o.when).slice(0,10))} ${esc(o.slot_time||String(o.when).slice(11,16))}</b><span class="tag">${esc(o.status)}</span><span class="grow">${esc(o.customer)} · ${esc(o.item)} · NT$${Number(o.amount||0).toLocaleString()}</span>
-<button class="ghost" data-oedit="${esc(o.id)}">編輯</button><button class="ghost" data-odel="${esc(o.id)}">刪除</button><select data-order="${esc(o.id)}" style="width:auto">${["待確認","已預約","已完成","取消"].map(s=>`<option ${s===o.status?"selected":""}>${s}</option>`).join("")}</select></div><div class="muted">${esc(o.phone||"")} ${esc(o.note||"")}</div></div>`).join(""):'<div class="card muted">目前沒有未來預約</div>';
+const allOrders=data.orders||[];
+const todayOrders=allOrders.filter(o=>oDate(o)===today&&o.status!=="取消");
+const pending=allOrders.filter(o=>o.status==="待確認"&&oDate(o)>=today);
+const todayRevenue=todayOrders.filter(o=>["已預約","已完成"].includes(o.status)).reduce((a,o)=>a+Number(o.amount||0),0);
+const todayPendingAmt=todayOrders.filter(o=>o.status==="待確認").reduce((a,o)=>a+Number(o.amount||0),0);
+$("dashboard").innerHTML=[[todayOrders.length,"今日預約"],[pending.length,"待確認（未來）"],["NT$"+todayRevenue.toLocaleString(),"今日營收預估"],[on?"接客中":"暫停接客","接客狀態"]].map(x=>`<div class="stat"><b>${x[0]}</b><span>${x[1]}</span></div>`).join("");
+$("dashNote").textContent=`今日已完成 ${todayOrders.filter(o=>o.status==="已完成").length} 筆 · 已預約 ${todayOrders.filter(o=>o.status==="已預約").length} 筆 · 待確認金額 NT$${todayPendingAmt.toLocaleString()} · 未來預約共 ${allOrders.filter(o=>oDate(o)>=today&&o.status!=="取消").length} 筆`;
+let orders=allOrders.filter(o=>orderFilter==="all"?true:orderFilter==="today"?oDate(o)===today:orderFilter==="pending"?o.status==="待確認":oDate(o)>=today);
+const q=($("orderSearch").value||"").trim();
+if(q)orders=orders.filter(o=>[o.customer,o.phone,o.item,o.category,o.source].join(" ").includes(q));
+orders=[...orders].sort((a,b)=>(oDate(a)+oTime(a)).localeCompare(oDate(b)+oTime(b)));
+$("orders").innerHTML=orders.length?orders.map(o=>`<div class="card"><div class="row"><b>${esc(oDate(o))} ${esc(oTime(o))}</b><span class="tag">${esc(o.status)}</span><span class="tag">${esc(o.source||"後台新增")}</span><span class="grow"><b>${esc(o.customer)}</b> · ${esc(o.item)} · NT$${Number(o.amount||0).toLocaleString()}</span>
+<button class="ghost" data-oedit="${esc(o.id)}">編輯</button><button class="ghost" data-odel="${esc(o.id)}">刪除</button><select data-order="${esc(o.id)}" style="width:auto">${["待確認","已預約","已完成","取消"].map(st=>`<option ${st===o.status?"selected":""}>${st}</option>`).join("")}</select></div>
+<div class="detail">
+<div><span>客人</span>${esc(o.customer||"—")}</div>
+<div><span>電話</span>${o.phone?`<a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>`:"未留（LINE 預約）"}</div>
+<div><span>項目</span>${esc(o.item||"—")}</div>
+<div><span>分類</span>${esc(o.category||"未分類")}</div>
+<div><span>金額</span>NT$${Number(o.amount||0).toLocaleString()}</div>
+<div><span>預約日期時間</span>${esc(oDate(o))} ${esc(oTime(o))}</div>
+<div><span>狀態</span>${esc(o.status)}</div>
+<div><span>來源</span>${esc(o.source||"後台新增")}</div>
+<div><span>建立時間</span>${esc(fmtDT(o.created_at))}</div>
+<div><span>備註</span>${esc(o.note||"—")}</div>
+</div></div>`).join(""):'<div class="card muted">這個範圍目前沒有預約</div>';
 document.querySelectorAll("[data-order]").forEach(sel=>sel.onchange=async()=>{await api("/api/admin/orders/"+encodeURIComponent(sel.dataset.order),{method:"PUT",body:JSON.stringify({status:sel.value})});load()});
 document.querySelectorAll("[data-oedit]").forEach(b=>b.onclick=()=>{const o=data.orders.find(x=>x.id===b.dataset.oedit);editOrderId=o.id;$("oCustomer").value=o.customer||"";$("oItem").value=o.item||"";$("oDate").value=o.slot_date||String(o.when||"").slice(0,10);$("oTime").value=o.slot_time||String(o.when||"").slice(11,16);$("oAmount").value=o.amount??"";$("oPhone").value=o.phone||"";$("oNote").value=o.note||"";$("oStatus").value=o.status;$("saveOrder").textContent="儲存訂單修改";scrollTo({top:0,behavior:"smooth"})});
 document.querySelectorAll("[data-odel]").forEach(b=>b.onclick=async()=>{if(confirm("確定刪除這筆訂單？時段會釋放。")){await api("/api/admin/orders/"+encodeURIComponent(b.dataset.odel),{method:"DELETE"});load()}});
 const bk=data.booking||{};$("bOpen").value=bk.open||"11:00";$("bClose").value=bk.close||"20:30";$("bStep").value=String(bk.step||30);
 [...$("bWeeklyOff").options].forEach(op=>op.selected=(bk.weeklyOff||[]).map(String).includes(op.value));
 $("bClosed").value=(bk.closedDates||[]).join("\n");$("bBlocked").value=(bk.blocked||[]).map(x=>x.date+(x.time?" "+x.time:"")).join("\n");
+const week=["日","一","二","三","四","五","六"];
+$("bookingSummary").textContent=`目前設定：每天 ${bk.open||"11:00"}–${bk.close||"20:30"} 可約 · 每 ${bk.step||30} 分鐘一格 · 每週休息 ${(bk.weeklyOff||[]).length?(bk.weeklyOff.map(n=>"週"+week[n]).join("、")):"無"} · 封鎖整天 ${(bk.closedDates||[]).length} 天 · 封鎖時段 ${(bk.blocked||[]).length} 個 · ${on?"接客中":"暫停接客"}`;
+const activePromos=(data.promos||[]).filter(x=>x.active);
+$("promoSummary").textContent=`活動共 ${(data.promos||[]).length} 個 · 上架中 ${activePromos.length} 個，官網活動頁與 LINE 活動卡同步顯示上架且在期間內的活動。`;
+const activeItems=(data.items||[]).filter(x=>x.active),priced=activeItems.filter(x=>x.price!=null).map(x=>Number(x.price));
+$("itemSummary").textContent=`項目共 ${(data.items||[]).length} 項 · 上架 ${activeItems.length} 項 · 分類 ${[...new Set(activeItems.map(x=>x.cat))].length} 類${priced.length?` · 價格 NT$${Math.min(...priced).toLocaleString()}–NT$${Math.max(...priced).toLocaleString()}`:""} · 未定價 ${activeItems.filter(x=>x.price==null).length} 項（店家確認）`;
 $("promos").innerHTML=(data.promos||[]).map(pr=>`<div class="card"><div class="row"><span class="grow"><b>${esc(pr.title)}</b> <span class="muted">${esc(pr.big||"")} · ${esc(pr.start_date||"")}–${esc(pr.end_date||"")} · ${pr.active?"上架":"停用"}</span><br><span class="muted">${esc(pr.content||"")}</span></span><button class="ghost" data-pedit="${esc(pr.id)}">編輯</button><button class="ghost" data-ptoggle="${esc(pr.id)}">${pr.active?"停用":"上架"}</button><button class="ghost" data-pdel="${esc(pr.id)}">刪除</button></div></div>`).join("")||'<div class="card muted">尚無活動</div>';
 document.querySelectorAll("[data-pedit]").forEach(b=>b.onclick=()=>{const pr=data.promos.find(x=>x.id===b.dataset.pedit);editPromoId=pr.id;$("pTitle").value=pr.title||"";$("pBig").value=pr.big||"";$("pContent").value=pr.content||"";$("pStart").value=pr.start_date||"";$("pEnd").value=pr.end_date||"";$("pImage").value=pr.image_text||"";$("pSort").value=pr.sort??"";$("savePromo").textContent="儲存活動修改"});
 document.querySelectorAll("[data-ptoggle]").forEach(b=>b.onclick=async()=>{const pr=data.promos.find(x=>x.id===b.dataset.ptoggle);await api("/api/admin/promos",{method:"PUT",body:JSON.stringify({...pr,active:!pr.active})});load()});
@@ -73,7 +111,30 @@ $("items").innerHTML=(data.items||[]).map(i=>`<div class="card"><div class="row"
 document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{const i=data.items.find(x=>x.id===b.dataset.edit);editId=i.id;$("iCat").value=i.cat||"";$("iCode").value=i.code||"";$("iName").value=i.name||"";$("iPrice").value=i.price??"";$("iDesc").value=i.desc||"";$("iSort").value=i.sort??"";$("saveItem").textContent="儲存修改";scrollTo({top:$("iName").offsetTop-120,behavior:"smooth"})});
 document.querySelectorAll("[data-toggle]").forEach(b=>b.onclick=async()=>{const i=data.items.find(x=>x.id===b.dataset.toggle);await api("/api/admin/items",{method:"PUT",body:JSON.stringify({...i,active:!i.active})});load()});
 document.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{if(confirm("確定刪除這個項目？")){await api("/api/admin/items/"+encodeURIComponent(b.dataset.del),{method:"DELETE"});load()}});
-paintBadge();$("customers").innerHTML=(data.customers||[]).length?(data.customers.map(c=>`<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><b>${esc(c.name)}</b><span>${esc(c.phone||"")}</span><span class="muted">${esc(c.note||"")}</span></div>`).join("")):'<span class="muted">尚無客人資料</span>';}
+paintBadge();
+const cmap=new Map();
+for(const c of data.customers||[])cmap.set(c.name,{name:c.name,phone:c.phone||"",note:c.note||"",orders:[]});
+for(const o of allOrders){if(!cmap.has(o.customer))cmap.set(o.customer,{name:o.customer,phone:o.phone||"",note:"",orders:[]});const c=cmap.get(o.customer);c.orders.push(o);if(o.phone&&!c.phone)c.phone=o.phone}
+const custList=[...cmap.values()].sort((a,b)=>b.orders.length-a.orders.length);
+$("custSummary").textContent=`客人共 ${custList.length} 位 · 有預約紀錄 ${custList.filter(c=>c.orders.length).length} 位`;
+$("customers").innerHTML=custList.length?custList.map(c=>{const valid=c.orders.filter(o=>o.status!=="取消"),done=c.orders.filter(o=>o.status==="已完成");
+const spent=done.reduce((a,o)=>a+Number(o.amount||0),0),bookedAmt=valid.filter(o=>["待確認","已預約"].includes(o.status)).reduce((a,o)=>a+Number(o.amount||0),0);
+const last=[...valid].sort((a,b)=>(oDate(b)+oTime(b)).localeCompare(oDate(a)+oTime(a)))[0];
+const next=valid.filter(o=>oDate(o)>=today).sort((a,b)=>(oDate(a)+oTime(a)).localeCompare(oDate(b)+oTime(b)))[0];
+const did=[...new Set(valid.map(o=>o.item).filter(Boolean))];
+return `<div class="card"><div class="row"><b class="grow">${esc(c.name)}</b><span class="tag">${valid.length} 次預約</span></div>
+<div class="detail">
+<div><span>電話</span>${c.phone?`<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>`:"未留"}</div>
+<div><span>已完成</span>${done.length} 次</div>
+<div><span>累計消費（已完成）</span>NT$${spent.toLocaleString()}</div>
+<div><span>未來預約金額</span>NT$${bookedAmt.toLocaleString()}</div>
+<div><span>最近一筆</span>${last?esc(oDate(last)+" "+oTime(last)):"—"}</div>
+<div><span>下一筆預約</span>${next?esc(oDate(next)+" "+oTime(next)+" "+next.item):"無"}</div>
+<div style="grid-column:1/-1"><span>做過／預約過項目</span>${esc(did.join("、")||"—")}</div>
+${c.note?`<div style="grid-column:1/-1"><span>備註</span>${esc(c.note)}</div>`:""}
+</div></div>`}).join(""):'<div class="card muted">尚無客人資料</div>';}
+document.querySelectorAll("[data-filter]").forEach(b=>b.onclick=()=>{orderFilter=b.dataset.filter;document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));render()});
+$("orderSearch").oninput=()=>render();
 $("clearOrder").onclick=()=>{editOrderId="";["oCustomer","oItem","oDate","oTime","oAmount","oPhone","oNote"].forEach(id=>$(id).value="");$("saveOrder").textContent="新增訂單"};
 $("saveOrder").onclick=async()=>{try{await api("/api/admin/orders",{method:editOrderId?"PUT":"POST",body:JSON.stringify({id:editOrderId,customer:$("oCustomer").value,item:$("oItem").value,slot_date:$("oDate").value,slot_time:$("oTime").value,amount:Number($("oAmount").value)||0,phone:$("oPhone").value,note:$("oNote").value,status:$("oStatus").value})});$("clearOrder").click();load()}catch(e){alert(e.message)}};
 $("saveBooking").onclick=async()=>{try{await api("/api/admin/settings",{method:"PUT",body:JSON.stringify({booking:{open:$("bOpen").value,close:$("bClose").value,step:Number($("bStep").value),weeklyOff:[...$("bWeeklyOff").selectedOptions].map(o=>Number(o.value)),closedDates:$("bClosed").value.split(/\s+/).filter(Boolean),blocked:$("bBlocked").value.split("\n").map(x=>x.trim()).filter(Boolean).map(x=>{const[a,b]=x.split(/\s+/);return{date:a,time:b||""}})}})});alert("時段設定已儲存，LINE 與官網同步");load()}catch(e){alert(e.message)}};
