@@ -490,12 +490,12 @@ export async function onRequest({ request, env, params }) {
     if (route === "bookings" && method === "POST") {
       if(!(await isAccepting(env))) return json({error:"paused",message:"暫停接客"},403);
       const b = await request.json();
-      const date = clean(b.date, 10), time = clean(b.time, 5);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return json({ error: "日期時間不正確" }, 400);
+      const date = clean(b.date, 10), time = b.dateOnly ? "待回覆" : clean(b.time, 5);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || (!b.dateOnly && !/^\d{2}:\d{2}$/.test(time))) return json({ error: "日期時間不正確" }, 400);
       const cfg=await bookingConfig(env);
       const now=taipeiNow();
-      if(!validBookDate(date)||!slotList(cfg).includes(time)||slotBlocked(cfg,date,time)||(date===fmtDate(now)&&mins(time)<=now.getHours()*60+now.getMinutes())) return json({error:"slot_closed",message:"此時段不開放預約"},403);
-      const taken = await env.DB.prepare(
+      if(!validBookDate(date)||(b.dateOnly ? dayClosed(cfg,date) : !slotList(cfg).includes(time)||slotBlocked(cfg,date,time)||(date===fmtDate(now)&&mins(time)<=now.getHours()*60+now.getMinutes()))) return json({error:"slot_closed",message:"此日期不開放預約"},403);
+      const taken = b.dateOnly ? null : await env.DB.prepare(
         "SELECT id FROM orders WHERE slot_date=? AND slot_time=? AND status IN ('待確認','已預約')").bind(date, time).first();
       if (taken) return json({ error: "slot_taken" }, 409);
       // 價格以資料庫為準，不信任前端傳來的金額
@@ -509,7 +509,7 @@ export async function onRequest({ request, env, params }) {
       }
       const itemText = items.length
         ? items.map(i => (i.code ? i.code + " " : "") + i.name).join("、")
-        : clean(b.keyword) ? "諮詢「" + clean(b.keyword, 50) + "」" : "諮詢預約";
+        : b.dateOnly ? "日期預約（待業主回覆）" : clean(b.keyword) ? "諮詢「" + clean(b.keyword, 50) + "」" : "諮詢預約";
       const name = clean(b.name, 50) || "LINE 客人";
       const phone = clean(b.phone, 30);
       const noteParts = [];
