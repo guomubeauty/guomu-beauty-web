@@ -49,7 +49,7 @@ function mins(t){const[a,b]=String(t||"").split(":").map(Number);return a*60+(b|
 function slotList(cfg){const out=[],step=[15,30,60].includes(Number(cfg.step))?Number(cfg.step):30;for(let m=mins(cfg.open);m<=mins(cfg.close);m+=step)out.push(String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"));return out}
 function dayClosed(cfg,ds){if((cfg.closedDates||[]).includes(ds))return true;const wd=new Date(ds+"T12:00:00").getDay();return (cfg.weeklyOff||[]).map(Number).includes(wd)}
 function slotBlocked(cfg,ds,t){if(dayClosed(cfg,ds))return true;return (cfg.blocked||[]).some(b=>b.date===ds&&(!b.time||b.time===t))}
-async function ensureTables(env){await env.DB.prepare("CREATE TABLE IF NOT EXISTS promos (id TEXT PRIMARY KEY,title TEXT,big TEXT,content TEXT,start_date TEXT,end_date TEXT,image_text TEXT,active INTEGER DEFAULT 1,sort INTEGER DEFAULT 99)").run();
+async function ensureTables(env){await env.DB.prepare("CREATE TABLE IF NOT EXISTS members (id TEXT PRIMARY KEY, customer_id TEXT, name TEXT, phone TEXT, line_user_id TEXT, level TEXT DEFAULT '一般會員', points INTEGER DEFAULT 0, stored_balance INTEGER DEFAULT 0, remaining_sessions INTEGER DEFAULT 0, joined_at TEXT, expires_at TEXT, sessions_expires_at TEXT, status TEXT DEFAULT 'active', note TEXT, created_at TEXT, updated_at TEXT)").run();await env.DB.prepare("CREATE TABLE IF NOT EXISTS member_transactions (id TEXT PRIMARY KEY, member_id TEXT, type TEXT, points_delta INTEGER DEFAULT 0, amount_delta INTEGER DEFAULT 0, sessions_delta INTEGER DEFAULT 0, order_id TEXT, note TEXT, created_at TEXT)").run();await env.DB.prepare("CREATE TABLE IF NOT EXISTS promos (id TEXT PRIMARY KEY,title TEXT,big TEXT,content TEXT,start_date TEXT,end_date TEXT,image_text TEXT,active INTEGER DEFAULT 1,sort INTEGER DEFAULT 99)").run();
  const c=await env.DB.prepare("SELECT COUNT(*) AS n FROM promos").first();if(c&&Number(c.n)===0){const seed=[["promo1","雙人同行保養","各折 $200","好姐妹或帶媽咪一起做客製抗衰保養，兩人各折 200 元。","","","雙人保養",1,1],["promo2","12 月壽星 · 緊緻小 V 臉","$4,888","T1＋T2＋T3 組合，限 12 月生日壽星。","","","壽星小V臉",1,2],["promo3","私密處全除新客","85 折","巴西式全除 V.I.O，新客 85 折。","","","新客85折",1,3]];
  for(const r of seed)await env.DB.prepare("INSERT OR IGNORE INTO promos VALUES (?,?,?,?,?,?,?,?,?)").bind(...r).run();}}
 async function listPromos(env,publicOnly=false){await ensureTables(env);const today=fmtDate(taipeiNow());const{results}=await env.DB.prepare("SELECT * FROM promos ORDER BY sort").all();return results.map(r=>({...r,active:!!r.active})).filter(r=>!publicOnly||(r.active&&(!r.start_date||r.start_date<=today)&&(!r.end_date||r.end_date>=today)))}
@@ -65,13 +65,14 @@ const WD = ["日","一","二","三","四","五","六"];
 function dateLabel(ds){ const d=new Date(ds+"T12:00:00"); return (d.getMonth()+1)+"/"+d.getDate()+"（"+WD[d.getDay()]+"）"; }
 const txt = (t,o={}) => ({type:"text",text:String(t),wrap:true,color:LC.ink,...o});
 const btn = (label,data,style="primary") => ({type:"button",style,height:"sm",color:style==="primary"?LC.gold:undefined,action:{type:"postback",label,data,displayText:label}});
-const msgBtn = (label,text) => ({type:"button",style:"primary",height:"sm",color:LC.gold,action:{type:"message",label,text}});
+const msgBtn = (label,text,style="primary") => ({type:"button",style,height:"sm",color:style==="primary"?LC.gold:undefined,action:{type:"message",label,text}});
 const uriBtn = (label,uri,style="primary") => ({type:"button",style,height:"sm",color:style==="primary"?LC.gold:undefined,action:{type:"uri",label,uri}});
-function bubble(title,sub,bodyContents,footerContents){
+function bubble(title,sub,bodyContents,footerContents,opts={}){
+  const compact=!!opts.compact, pad=compact?"10px":"12px";
   const b={type:"bubble",size:"kilo",styles:{header:{backgroundColor:LC.head},body:{backgroundColor:LC.bg},footer:{backgroundColor:LC.bg}},
-    header:{type:"box",layout:"vertical",paddingAll:"12px",contents:[txt("GUOMU BEAUTY",{size:"xxs",color:LC.gold,weight:"bold"}),txt(title,{size:"lg",weight:"bold",margin:"sm"}),...(sub?[txt(sub,{size:"xs",color:LC.sub,margin:"sm"})]:[])]},
-    body:{type:"box",layout:"vertical",spacing:"sm",paddingAll:"12px",contents:bodyContents}};
-  if(footerContents) b.footer={type:"box",layout:"vertical",spacing:"sm",paddingAll:"12px",contents:footerContents};
+    header:{type:"box",layout:"vertical",paddingAll:pad,contents:[txt("GUOMU BEAUTY",{size:"xxs",color:LC.gold,weight:"bold"}),txt(title,{size:compact?"md":"lg",weight:"bold",margin:compact?"xs":"sm"}),...(sub?[txt(sub,{size:"xs",color:LC.sub,margin:compact?"xs":"sm"})]:[])]},
+    body:{type:"box",layout:"vertical",spacing:compact?"xs":"sm",paddingAll:pad,contents:bodyContents}};
+  if(footerContents) b.footer={type:"box",layout:"vertical",spacing:compact?"xs":"sm",paddingAll:pad,contents:footerContents};
   return b;
 }
 const flex = (alt,bubbles) => ({type:"flex",altText:alt,contents:Array.isArray(bubbles)?{type:"carousel",contents:bubbles}:bubbles});
@@ -197,25 +198,28 @@ async function confirmCard(env,ds,t,id){
 
 function fullDateLabel(ds){ const d=new Date(ds+"T12:00:00"); return d.getFullYear()+"年"+(d.getMonth()+1)+"月"+d.getDate()+"日（星期"+WD[d.getDay()]+"）"; }
 const SHOP_NAME="果沐美學", SHOP_PHONE="0981-878-909";
-// 預約回覆卡：客人送出（待店家確認）與店家後台確認（已預約）共用，內容完整、手機 kilo 尺寸
+// 預約回覆卡：客人送出（待店家確認）與店家後台確認（已預約）共用
+// kilo 緊湊版：padding／字體／間距收緊、資訊合併、按鈕兩兩一列，清楚但不佔畫面
 function bookingResultCard(o){
   const confirmed=o.status==="已預約";
-  const row=(k,v,bold)=>({type:"box",layout:"horizontal",spacing:"sm",contents:[txt(k,{size:"sm",color:LC.sub,flex:2}),txt(v,{size:"sm",weight:bold?"bold":"regular",color:bold?LC.gold:LC.ink,align:"end",wrap:true,flex:3})]});
+  const d=new Date(o.ds+"T12:00:00");
+  const when=d.getFullYear()+"/"+(d.getMonth()+1)+"/"+d.getDate()+"（"+WD[d.getDay()]+"）"+o.t;
+  const pair=(a,b)=>({type:"box",layout:"horizontal",spacing:"xs",contents:[a,b]});
   return flex((confirmed?"預約成功":"預約已送出")+"｜"+fullDateLabel(o.ds)+" "+o.t+" "+o.itemText,
     bubble(confirmed?"預約成功":"預約已送出",
-      confirmed?"店家已確認，期待見到妳":"已收到，待店家確認後會在這裡通知妳",[
-      txt(o.itemText,{size:"lg",weight:"bold"}),sep(),
-      row("狀態",confirmed?"已預約（店家已確認）":"待店家確認"),
-      row("日期",fullDateLabel(o.ds)),
-      row("時間",o.t),
-      row("金額",o.price==null||Number(o.price)===0?"店家確認":money(o.price),true),sep(),
-      row("店家",SHOP_NAME),
-      row("地址","苗栗縣竹南鎮大埔里科專五路 303 號"),
-      row("電話",SHOP_PHONE),sep(),
-      txt("提醒：請提前 5–10 分鐘到店；如需改期或取消，請直接在官方 LINE 傳訊息告知我們。",{size:"xs",color:LC.rose,margin:"md"})],
-      [...calendarButtons(o),uriBtn("Google 導航到店",GOOGLE_NAV),
-       {type:"box",layout:"horizontal",spacing:"sm",contents:[msgBtn("看價目表","價目"),msgBtn("再預約","預約")]},
-       uriBtn("撥打電話 "+SHOP_PHONE,"tel:+886981878909","secondary")]));
+      confirmed?"店家已確認，期待見到妳":"待店家確認，確認後會通知妳",[
+      {type:"box",layout:"horizontal",spacing:"sm",contents:[
+        txt(o.itemText,{size:"md",weight:"bold",flex:3}),
+        txt(o.price==null||Number(o.price)===0?"店家確認":money(o.price),{size:"sm",weight:"bold",color:LC.gold,align:"end",flex:2})]},
+      txt(when,{size:"sm",weight:"bold"}),
+      {type:"separator",margin:"sm",color:LC.line},
+      txt(SHOP_NAME+"｜"+SHOP_PHONE,{size:"xs",color:LC.sub}),
+      txt("苗栗縣竹南鎮大埔里科專五路 303 號",{size:"xs",color:LC.sub}),
+      txt("請提前 5–10 分鐘到店；改期／取消請傳 LINE 告知。",{size:"xs",color:LC.rose,margin:"sm"})],
+      [pair(uriBtn("Google 行事曆",googleCalendarUrl(o),"secondary"),uriBtn("Apple 行事曆",icsUrl(o),"secondary")),
+       pair(uriBtn("Google 導航",GOOGLE_NAV),uriBtn("撥打電話","tel:+886981878909","secondary")),
+       pair(msgBtn("看價目表","價目","secondary"),msgBtn("再預約","預約","secondary"))],
+      {compact:true}));
 }
 function bookingResultText(o){
   const confirmed=o.status==="已預約";
@@ -279,7 +283,7 @@ function infoCard(){
     txt("電話",{size:"xs",color:LC.gold,weight:"bold",margin:"md"}),txt("0981-878-909",{size:"sm"}),
     txt("營業時間",{size:"xs",color:LC.gold,weight:"bold",margin:"md"}),txt("每天 11:00–21:00",{size:"sm"}),sep(),
     txt("點下面直接 Google 導航到店，或看商家評論。",{size:"xs",color:LC.sub,margin:"md"})],
-    [...calendarButtons(o),uriBtn("Google 導航到店",GOOGLE_NAV),
+    [uriBtn("Google 導航到店",GOOGLE_NAV),
      uriBtn("看 Google 評論／商家",GOOGLE_SHOP,"secondary"),
      {type:"box",layout:"horizontal",spacing:"sm",contents:[
        uriBtn("撥打電話","tel:+886981878909","secondary"),
