@@ -166,6 +166,7 @@ function sync(){$('send').disabled=!accepting||!date||!selItem;
   :itemFirst?'請選日期':'請選一個項目'}
 $('send').onclick=async()=>{
  if(!date||!selItem)return;
+ try{await profileReady}catch(e){}
  $('send').disabled=true;$('send').textContent='送出中…';
  const note=[profile?('LINE userId：'+profile.userId):'',selPromo?('優惠活動：'+selPromo.title+(selPromo.big?' '+selPromo.big:'')):''].filter(Boolean).join('；');
  try{
@@ -191,7 +192,8 @@ async function load(){
  $('step2').textContent=itemFirst?'2　選日期':'2　選項目';
  goStep(1);
 }
-(async()=>{const id=new URLSearchParams(location.search).get('liffId');
- if(id&&window.liff){try{await liff.init({liffId:id});
-  if(liff.isLoggedIn())profile=await liff.getProfile()}catch(e){}}load()})();
+const profileReady=(async()=>{if(window.liff){try{await liff.init({liffId:'2013246996-PixtEsdg'});
+  if(!liff.isLoggedIn()&&liff.isInClient()){liff.login();return}
+  if(liff.isLoggedIn())profile=await liff.getProfile()}catch(e){}}})();
+profileReady.then(()=>load());
 </script></body></html>
