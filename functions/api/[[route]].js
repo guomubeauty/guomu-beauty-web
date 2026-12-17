@@ -401,8 +401,19 @@ export async function onRequest({ request, env, params }) {
         const items = (await env.DB.prepare("SELECT id,cat,code,name,price,desc,active,sort FROM items ORDER BY sort").all()).results
           .map(r => ({ ...r, active: !!r.active }));
         const customers = (await env.DB.prepare("SELECT id,name,phone,note FROM customers").all()).results;
-        const orders = (await env.DB.prepare(
-          "SELECT id,customer,item,amount,when_at AS \"when\",slot_date,slot_time,phone,status,note,created_at FROM orders ORDER BY when_at ASC").all()).results;
+        const rawOrders = (await env.DB.prepare(
+          "SELECT id,customer,item,amount,when_at AS \"when\",slot_date,slot_time,phone,status,note,items_json,created_at FROM orders ORDER BY when_at ASC").all()).results;
+        const itemById=new Map(items.map(i=>[i.id,i]));
+        const orders=rawOrders.map(o=>{
+          let detail=[];try{detail=JSON.parse(o.items_json||"[]")}catch(e){}
+          const cats=[...new Set(detail.map(d=>(itemById.get(d.id)||{}).cat).filter(Boolean))];
+          if(!cats.length){const hit=items.find(i=>o.item&&o.item.includes(i.name));if(hit)cats.push(hit.cat);}
+          const note=String(o.note||"");
+          const source=/官方 LINE|LINE 原生卡片/.test(note)?"官方 LINE":/來源：官網/.test(note)?"官網":"後台新增";
+          const cleanNote=note.replace(/來源：[^；]+；?/g,"").replace(/LINE userId：[^；]*/g,"").replace(/電話：[^；]+；?/g,"").replace(/^[；\s]+/,"").replace(/；$/,"").trim();
+          const {items_json,...rest}=o;
+          return {...rest,note:cleanNote,source,category:cats.join("、")||"未分類",item_detail:detail.map(d=>({code:d.code||"",name:d.name||"",price:d.price??null,cat:(itemById.get(d.id)||{}).cat||""}))};
+        });
         return json({ items, customers, orders, accepting: await isAccepting(env), booking: await bookingConfig(env), promos: await listPromos(env) });
       }
       if (route === "admin/settings" && method === "GET") return json({accepting:await isAccepting(env),booking:await bookingConfig(env)});
