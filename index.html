@@ -2220,6 +2220,7 @@ footer .fname{font-size:28px;letter-spacing:.24em}
             </div>
           </div>
           <div class="field"><label for="bkName">怎麼稱呼妳（選填）</label><input id="bkName" placeholder="例如：小芸" autocomplete="name"></div>
+          <div class="field"><label for="bkPhone">聯絡電話（選填，店家確認時段用）</label><input id="bkPhone" placeholder="09xx-xxx-xxx" autocomplete="tel" inputmode="tel"></div>
           <div class="field"><label for="bkNote">想先說的話（選填）</label><textarea id="bkNote" placeholder="例如：第一次除毛有點怕痛／孕期 24 週想問私密除毛／唇色偏暗想改善"></textarea></div>
         </div>
       </div>
@@ -2375,7 +2376,7 @@ footer .fname{font-size:28px;letter-spacing:.24em}
       <button class="adm-tab" data-tab="customers" type="button">客人流動</button>
       <button class="adm-tab" data-tab="orders" type="button">客訂單</button>
     </div>
-    <p class="adm-note">預覽版後台：資料只存在這台裝置的瀏覽器裡，改項目與金額前台會即時同步；請先不要放真客人個資。正式上線後會換成資料庫＋登入密碼，手機電腦同一份資料。<br><b>未定價項目（精選課程搭配、孕婦除毛等）在「項目與金額」填上金額後，前台會自動顯示價格。</b></p>
+    <p class="adm-note">真同步後台：訂單、客人、項目價格都存在雲端資料庫，官網與官方 LINE 預約同一份資料，改價格前台即時同步。<br><b>未定價項目（精選課程搭配、孕婦除毛等）在「項目與金額」填上金額後，前台會自動顯示價格。</b></p>
 
     <div data-pane="overview">
       <div class="stat-grid" id="statGrid"></div>
@@ -2591,6 +2592,7 @@ function buildOrderText(){
  else lines.push("預約日期時間：（尚未選）");
  if(selDate2&&selTime2)lines.push("第二志願："+fmtWizWhen(selDate2,selTime2));
  if($("bkName").value.trim())lines.push("稱呼："+$("bkName").value.trim());
+ if($("bkPhone").value.trim())lines.push("電話："+$("bkPhone").value.trim());
  if($("bkNote").value.trim())lines.push("想先說的話："+$("bkNote").value.trim());
  lines.push("再麻煩您回覆確認這個時段是否可以，店家回覆確認後才算預約成功，謝謝！");
  return lines.join("\n");
@@ -2653,12 +2655,28 @@ $("copyBtn").onclick=function(){
  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done,function(){fallback()})}else fallback();
  function fallback(){var ta=document.createElement("textarea");ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");done()}catch(e){$("copyOk").textContent=text}ta.remove()}
 };
+var bookingSentKey="";
 $("lineOrderBtn").addEventListener("click",function(e){
  if(!hasOrder()){e.preventDefault();$("copyOk").textContent="先回第 1 步選一個項目，訂單就會出現 ✓";wizGo(1,{scroll:true});return}
  if(!(selDate&&selTime)){e.preventDefault();$("copyOk").textContent="先回第 2 步選日期時間，再傳訂單 ✓";wizGo(2,{scroll:true});return}
- $("copyOk").textContent="已開啟官方 LINE，確認訂單文字後按送出即可 ✓";
+ e.preventDefault();
+ var url=orderLineUrl();
+ var key=selDate+selTime+pickedItems().map(function(i){return i.id}).join(",");
+ if(key===bookingSentKey){window.open(url,"_blank");return}
+ $("copyOk").textContent="訂單送出中，馬上開啟官方 LINE…";
+ fetch("/api/bookings",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
+  itemIds:pickedItems().map(function(i){return i.id}),keyword:keyword,
+  date:selDate,time:selTime,date2:selDate2,time2:selTime2,
+  name:$("bkName").value.trim(),phone:$("bkPhone").value.trim(),
+  note:$("bkNote").value.trim(),source:"web"})})
+ .then(function(r){
+  if(r.status===409){$("copyOk").textContent="這個時段剛被預約走了，請回第 2 步換一個時間";selTime="";refreshSlots().then(function(){wizGo(2,{scroll:true})});return}
+  bookingSentKey=key;
+  $("copyOk").textContent="訂單已送到店家，開啟官方 LINE 確認文字後按送出即可 ✓";
+  window.open(url,"_blank");
+ }).catch(function(){window.open(url,"_blank")});
 });
-["bkName","bkNote"].forEach(function(id){$(id).addEventListener("input",syncOrderBtn)});
+["bkName","bkPhone","bkNote"].forEach(function(id){$(id).addEventListener("input",syncOrderBtn)});
 /* service detail opens as a floating modal (bound below) */
 
 
@@ -2722,12 +2740,21 @@ function dateGridHtml(selected,attr){
    '<span class="wd-tag">週'+WIZ_WEEK[d.getDay()]+(tag?" · "+tag:"")+"</span></button>";
  }).join("");
 }
+var bookedSlots={};
 function timeGridHtml(dateSel,timeSel,attr){
  return wizSlots().map(function(t){
-  var ok=slotValid(dateSel,t);
+  var full=!!bookedSlots[dateSel+" "+t];
+  var ok=slotValid(dateSel,t)&&!full;
   return '<button type="button" class="wiz-time'+(t===timeSel?" on":"")+'" '+attr+'="'+t+'"'+
-   (ok?"":" disabled")+' aria-pressed="'+(t===timeSel)+'">'+t+"</button>";
+   (ok?"":" disabled")+' aria-pressed="'+(t===timeSel)+'">'+t+(full?"<small>已滿</small>":"")+"</button>";
  }).join("");
+}
+function refreshSlots(){
+ return fetch("/api/slots").then(function(r){return r.json()}).then(function(d){
+  bookedSlots={};(d.booked||[]).forEach(function(s){bookedSlots[s.date+" "+s.time]=true});
+  if(selTime&&bookedSlots[selDate+" "+selTime])selTime="";
+  if(wizStep===2)renderStep2();syncWizard();
+ }).catch(function(){});
 }
 function renderStep2(){
  ensureWizDates();
@@ -2916,7 +2943,7 @@ $("clearDemo").onclick=function(){
 var resetArmed=false;
 $("resetAll").onclick=function(){
  if(!resetArmed){resetArmed=true;this.textContent="再按一次確認還原";var b=this;setTimeout(function(){resetArmed=false;b.textContent="還原預設項目"},3500);return}
- var backup=JSON.stringify(state);state=seedState();picked={};save();renderMenu();renderAdmin();
+ var backup=JSON.stringify(state);if(adminToken){state.items=seedItems()}else{state=seedState()}picked={};save();renderMenu();renderAdmin();
  toast("已還原預設項目與範例資料",function(){state=JSON.parse(backup);save();renderMenu();renderAdmin()})};
 
 /* admin render */
@@ -3080,6 +3107,58 @@ $("orderForm").onsubmit=function(e){e.preventDefault();
  save();$("orderCancel").onclick();renderAdmin()};
 
 /* 預約浮條只由分頁導覽控制（預約頁隱藏），不再捲動時逐幀切 visibility */
+
+/* ===== 真同步：前台讀雲端項目/時段，後台登入後讀寫雲端 ===== */
+var adminToken=sessionStorage.getItem("guomu-admin-token")||"";
+var lastSynced=null,syncTimer=null;
+function snapshot(){return JSON.parse(JSON.stringify({items:state.items,customers:state.customers,orders:state.orders}))}
+function syncToCloud(){
+ if(!adminToken||!lastSynced)return;
+ clearTimeout(syncTimer);
+ syncTimer=setTimeout(function(){
+  var deleted={items:[],customers:[],orders:[]};
+  ["items","customers","orders"].forEach(function(k){
+   var now={};state[k].forEach(function(x){now[x.id]=true});
+   lastSynced[k].forEach(function(x){if(!now[x.id])deleted[k].push(x.id)});
+  });
+  fetch("/api/admin/state",{method:"PUT",headers:{"content-type":"application/json","authorization":"Bearer "+adminToken},
+   body:JSON.stringify({items:state.items,customers:state.customers,orders:state.orders,deleted:deleted})})
+  .then(function(r){if(r.ok)lastSynced=snapshot();else if(r.status===401){adminToken="";sessionStorage.removeItem("guomu-admin-token");toast("登入已過期，請重新開啟後台登入")}})
+  .catch(function(){toast("雲端同步失敗，請檢查網路後再改一次")});
+ },600);
+}
+var _save=save;save=function(){_save();syncToCloud()};
+function loadCloudAdmin(){
+ return fetch("/api/admin/data",{headers:{"authorization":"Bearer "+adminToken}})
+ .then(function(r){if(!r.ok)throw 0;return r.json()})
+ .then(function(d){state.items=d.items;state.customers=d.customers;state.orders=d.orders;
+  lastSynced=snapshot();save();renderMenu();renderAdmin()});
+}
+$("openAdmin").onclick=function(){
+ function open(){ $("admin").classList.add("open");document.body.style.overflow="hidden";renderAdmin();$("admin").scrollTop=0 }
+ if(adminToken){loadCloudAdmin().then(open).catch(function(){adminToken="";sessionStorage.removeItem("guomu-admin-token");$("openAdmin").onclick()});return}
+ fetch("/api/admin/status").then(function(r){return r.json()}).then(function(s){
+  if(!s.configured){
+   var p1=prompt("第一次使用後台，請設定後台密碼（至少 6 個字，Uc 自己記好）：");if(!p1)return;
+   var p2=prompt("再輸入一次確認密碼：");if(p1!==p2){alert("兩次密碼不一樣，請重新開啟後台設定");return}
+   fetch("/api/admin/setup",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({password:p1})})
+   .then(function(r){return r.json()}).then(function(d){
+    if(d.token){adminToken=d.token;sessionStorage.setItem("guomu-admin-token",adminToken);loadCloudAdmin().then(open)}
+    else alert(d.error||"設定失敗")});
+  }else{
+   var p=prompt("請輸入後台密碼：");if(!p)return;
+   fetch("/api/admin/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({password:p})})
+   .then(function(r){return r.json()}).then(function(d){
+    if(d.token){adminToken=d.token;sessionStorage.setItem("guomu-admin-token",adminToken);loadCloudAdmin().then(open)}
+    else alert(d.error||"登入失敗")});
+  }
+ }).catch(function(){alert("連不到後台伺服器，請檢查網路")});
+};
+/* 前台開站讀雲端項目價格與已滿時段（讀不到就用本機預設，不擋客人） */
+fetch("/api/items").then(function(r){return r.json()}).then(function(d){
+ if(d.items&&d.items.length){state.items=d.items;renderMenu()}
+}).catch(function(){});
+refreshSlots();
 
 /* init */
 renderKw();renderMenu();
