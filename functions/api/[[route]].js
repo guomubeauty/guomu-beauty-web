@@ -398,7 +398,7 @@ async function handleLineEvent(env,ev){
           if(pr.ok){const pj=await pr.json();displayName=String(pj.displayName||"").slice(0,50)}}catch(e){}}
         const custName=displayName||(ord.customer&&ord.customer!=="LINE 客人"?ord.customer:"LINE 客人");
         let note=String(ord.note||"");
-        if(!lineUserIdFromNote(note))note=(note?note+"；":"")+"來源：官方 LINE；LINE userId："+userId;
+        note=note.replace(/LINE userId：[A-Za-z0-9_-]+；?/g,"").replace(/；$/,"");note=(note?note+"；":"")+"來源：官方 LINE；LINE userId："+userId; // 一律以聊天室事件的正確識別碼覆蓋，LIFF 識別碼不同 provider 不能推播
         await env.DB.prepare("UPDATE orders SET customer=?,note=? WHERE id=?").bind(custName,note,ord.id).run();
         if(custName!=="LINE 客人"){const ex=await env.DB.prepare("SELECT id FROM customers WHERE name=?").bind(custName).first();
           if(!ex)await env.DB.prepare("INSERT INTO customers (id,name,phone,note) VALUES (?,?,?,?)").bind(uid(),custName,"","由官方 LINE 預約自動建立").run();}
@@ -497,8 +497,8 @@ export async function onRequest({ request, env, params }) {
       const noteParts = [];
       if (b.date2 && b.time2) noteParts.push("第二志願：" + clean(b.date2, 10) + " " + clean(b.time2, 5));
       if (phone) noteParts.push("電話：" + phone);
-      if (b.note) noteParts.push(clean(b.note, 300));
-      if (b.lineUserId && !/LINE userId：/.test(b.note||"")) noteParts.push("LINE userId：" + clean(b.lineUserId, 80));
+      if (b.note) noteParts.push(clean(b.note, 300).replace(/LINE userId：[A-Za-z0-9_-]+；?/g,""));
+      if (b.lineUserId) noteParts.push("LIFF識別碼：" + clean(b.lineUserId, 80)); // LIFF 與官方帳號不同 provider，此碼不能推播，正確碼由聊天室訂單編號訊息綁定
       noteParts.push("來源：" + (b.source === "line" ? "官方 LINE" : "官網"));
       const id = uid();
       await env.DB.prepare(
@@ -563,7 +563,7 @@ export async function onRequest({ request, env, params }) {
           if(!cats.length){const hit=items.find(i=>o.item&&o.item.includes(i.name));if(hit)cats.push(hit.cat);}
           const note=String(o.note||"");
           const source=/官方 LINE|LINE 原生卡片/.test(note)?"官方 LINE":/來源：官網/.test(note)?"官網":"後台新增";
-          const cleanNote=note.replace(/來源：[^；]+；?/g,"").replace(/LINE userId：[^；]*/g,"").replace(/電話：[^；]+；?/g,"").replace(/^[；\s]+/,"").replace(/；$/,"").trim();
+          const cleanNote=note.replace(/來源：[^；]+；?/g,"").replace(/LINE userId：[^；]*/g,"").replace(/LIFF識別碼：[^；]*/g,"").replace(/電話：[^；]+；?/g,"").replace(/^[；\s]+/,"").replace(/；$/,"").trim();
           const {items_json,...rest}=o;
           return {...rest,note:cleanNote,source,category:cats.join("、")||"未分類",item_detail:detail.map(d=>({code:d.code||"",name:d.name||"",price:d.price??null,cat:(itemById.get(d.id)||{}).cat||""}))};
         });
