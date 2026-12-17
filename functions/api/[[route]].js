@@ -148,6 +148,41 @@ async function itemsCard(env,ds,t,ci){
   }
   return flex(cat+" 項目",bubbles.length===1?bubbles[0]:bubbles);
 }
+
+// ===== 加入行事曆（Google 預填連結 + Apple .ics）=====
+// 客人點按鈕自己加入，不需授權、不複雜；時長未提供以 60 分鐘計
+const SITE_ORIGIN="https://uc0981878909.com";
+const CAL_LOCATION="果沐美學 苗栗縣竹南鎮大埔里科專五路303號";
+function calTimes(ds,t){const start=ds.replace(/-/g,"")+"T"+t.replace(":","")+"00";
+  const endMin=mins(t)+60,endT=String(Math.floor(endMin/60)%24).padStart(2,"0")+":"+String(endMin%60).padStart(2,"0");
+  let endDs=ds; if(endMin>=1440){const d=new Date(ds+"T12:00:00");d.setDate(d.getDate()+1);endDs=fmtDate(d);}
+  return {start,end:endDs.replace(/-/g,"")+"T"+endT.replace(":","")+"00",endDs,endT};}
+function googleCalendarUrl(o){const {start,end}=calTimes(o.ds,o.t);
+  const q=new URLSearchParams({action:"TEMPLATE",text:"果沐美學預約｜"+o.itemText,dates:start+"/"+end,ctz:"Asia/Taipei",
+    details:"果沐美學預約\n項目："+o.itemText+"\n金額："+(o.price==null||Number(o.price)===0?"店家確認":money(o.price))+"\n電話：0981-878-909\n請提前 5–10 分鐘到店；改期或取消請傳官方 LINE。",
+    location:CAL_LOCATION});
+  return "https://calendar.google.com/calendar/render?"+q.toString();}
+function icsUrl(o){ if(o.orderId) return SITE_ORIGIN+"/api/calendar/"+encodeURIComponent(o.orderId)+".ics";
+  const q=new URLSearchParams({date:o.ds,time:o.t,item:o.itemText,price:o.price==null?"":String(o.price)});
+  return SITE_ORIGIN+"/api/calendar/new.ics?"+q.toString();}
+function calendarButtons(o){return [
+  txt("要加入行事曆提醒嗎？點下面自己加入就好。",{size:"xs",color:LC.sub,align:"center"}),
+  {type:"box",layout:"horizontal",spacing:"sm",contents:[
+    uriBtn("Google 行事曆",googleCalendarUrl(o),"secondary"),
+    uriBtn("Apple 行事曆",icsUrl(o),"secondary")]}];}
+const icsEscape=v=>String(v||"").replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\r?\n/g,"\\n");
+function buildIcs(o){const {start,end}=calTimes(o.ds,o.t);
+  const stamp=new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");
+  return ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Guomu Beauty//Booking//ZH-TW","CALSCALE:GREGORIAN","METHOD:PUBLISH",
+   "BEGIN:VTIMEZONE","TZID:Asia/Taipei","BEGIN:STANDARD","DTSTART:19700101T000000","TZOFFSETFROM:+0800","TZOFFSETTO:+0800","TZNAME:CST","END:STANDARD","END:VTIMEZONE",
+   "BEGIN:VEVENT","UID:"+(o.orderId||("guomu-"+o.ds+"-"+o.t))+"@uc0981878909.com","DTSTAMP:"+stamp,
+   "DTSTART;TZID=Asia/Taipei:"+start,"DTEND;TZID=Asia/Taipei:"+end,
+   "SUMMARY:"+icsEscape("果沐美學預約｜"+o.itemText),
+   "LOCATION:"+icsEscape(CAL_LOCATION),
+   "DESCRIPTION:"+icsEscape("項目："+o.itemText+"\n金額："+(o.price==null||Number(o.price)===0?"店家確認":money(o.price))+"\n電話：0981-878-909\n請提前 5–10 分鐘到店；改期或取消請傳官方 LINE。"),
+   "BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:果沐美學預約提醒","TRIGGER:-PT1H","END:VALARM",
+   "END:VEVENT","END:VCALENDAR"].join("\r\n")+"\r\n";}
+
 async function confirmCard(env,ds,t,id){
   const it=await env.DB.prepare("SELECT id,cat,code,name,price,desc FROM items WHERE id=? AND active=1").bind(id).first();
   if(!it) return await dateCard(env);
@@ -157,7 +192,38 @@ async function confirmCard(env,ds,t,id){
     ...(it.desc?[txt(it.desc,{size:"sm",color:LC.sub,margin:"md"})]:[]),sep(),
     {type:"box",layout:"horizontal",margin:"md",contents:[txt("日期時間",{size:"sm",color:LC.sub}),txt(dateLabel(ds)+" "+t,{size:"sm",weight:"bold",align:"end"})]},
     {type:"box",layout:"horizontal",contents:[txt("價格",{size:"sm",color:LC.sub}),txt(money(it.price),{size:"md",weight:"bold",color:LC.gold,align:"end"})]}],
-    [btn("確認送出預約","a=book&d="+ds+"&t="+t+"&i="+id),btn("換項目","a=cat&d="+ds+"&t="+t,"secondary"),btn("換時間","a=slots&d="+ds,"secondary")]));
+    [btn("確認送出預約","a=book&d="+ds+"&t="+t+"&i="+id),...calendarButtons({ds,t,itemText:(it.code?it.code+" ":"")+it.name,price:it.price}),btn("換項目","a=cat&d="+ds+"&t="+t,"secondary"),btn("換時間","a=slots&d="+ds,"secondary")]));
+}
+
+function fullDateLabel(ds){ const d=new Date(ds+"T12:00:00"); return d.getFullYear()+"年"+(d.getMonth()+1)+"月"+d.getDate()+"日（星期"+WD[d.getDay()]+"）"; }
+const SHOP_NAME="果沐美學", SHOP_PHONE="0981-878-909";
+// 預約回覆卡：客人送出（待店家確認）與店家後台確認（已預約）共用，內容完整、手機 kilo 尺寸
+function bookingResultCard(o){
+  const confirmed=o.status==="已預約";
+  const row=(k,v,bold)=>({type:"box",layout:"horizontal",spacing:"sm",contents:[txt(k,{size:"sm",color:LC.sub,flex:2}),txt(v,{size:"sm",weight:bold?"bold":"regular",color:bold?LC.gold:LC.ink,align:"end",wrap:true,flex:3})]});
+  return flex((confirmed?"預約成功":"預約已送出")+"｜"+fullDateLabel(o.ds)+" "+o.t+" "+o.itemText,
+    bubble(confirmed?"預約成功":"預約已送出",
+      confirmed?"店家已確認，期待見到妳":"已收到，待店家確認後會在這裡通知妳",[
+      txt(o.itemText,{size:"lg",weight:"bold"}),sep(),
+      row("狀態",confirmed?"已預約（店家已確認）":"待店家確認"),
+      row("日期",fullDateLabel(o.ds)),
+      row("時間",o.t),
+      row("金額",o.price==null||Number(o.price)===0?"店家確認":money(o.price),true),sep(),
+      row("店家",SHOP_NAME),
+      row("地址","苗栗縣竹南鎮大埔里科專五路 303 號"),
+      row("電話",SHOP_PHONE),sep(),
+      txt("提醒：請提前 5–10 分鐘到店；如需改期或取消，請直接在官方 LINE 傳訊息告知我們。",{size:"xs",color:LC.rose,margin:"md"})],
+      [...calendarButtons(o),uriBtn("Google 導航到店",GOOGLE_NAV),
+       {type:"box",layout:"horizontal",spacing:"sm",contents:[msgBtn("看價目表","價目"),msgBtn("再預約","預約")]},
+       uriBtn("撥打電話 "+SHOP_PHONE,"tel:+886981878909","secondary")]));
+}
+function bookingResultText(o){
+  const confirmed=o.status==="已預約";
+  return (confirmed?"預約成功，店家已確認":"預約已送出，待店家確認")+"\n"
+    +"日期："+fullDateLabel(o.ds)+" "+o.t+"\n項目："+o.itemText+"\n"
+    +"金額："+(o.price==null||Number(o.price)===0?"店家確認":money(o.price))+"\n"
+    +SHOP_NAME+"｜苗栗縣竹南鎮大埔里科專五路 303 號｜"+SHOP_PHONE+"\n"
+    +"請提前 5–10 分鐘到店；如需改期或取消，請直接在官方 LINE 傳訊息告知我們。";
 }
 async function bookFromLine(env,ds,t,id,userId){
   if(!(await isAccepting(env))) return [pausedCard()];
@@ -179,12 +245,8 @@ async function bookFromLine(env,ds,t,id,userId){
     .bind(oid,name,itemText,it.price||0,ds+"T"+t,ds,t,"待確認","來源：官方 LINE 原生卡片；LINE userId："+(userId||""),"",JSON.stringify([it]),new Date().toISOString()).run();
   const exist=await env.DB.prepare("SELECT id FROM customers WHERE name=?").bind(name).first();
   if(!exist && name!=="LINE 客人") await env.DB.prepare("INSERT INTO customers (id,name,phone,note) VALUES (?,?,?,?)").bind(uid(),name,"","由官方 LINE 預約自動建立").run();
-  return [flex("預約已送出",bubble("預約已送出","店家確認後會在這裡回覆妳",[
-    txt(itemText,{size:"lg",weight:"bold"}),sep(),
-    {type:"box",layout:"horizontal",margin:"md",contents:[txt("日期時間",{size:"sm",color:LC.sub}),txt(dateLabel(ds)+" "+t,{size:"sm",weight:"bold",align:"end"})]},
-    {type:"box",layout:"horizontal",contents:[txt("價格",{size:"sm",color:LC.sub}),txt(money(it.price),{size:"md",weight:"bold",color:LC.gold,align:"end"})]},
-    txt("狀態：待店家確認",{size:"sm",color:LC.rose,margin:"md"})],
-    [msgBtn("再預約一項","預約"),msgBtn("看價目表","價目")]))];
+  const result={itemText,ds,t,price:it.price,status:"待確認",orderId:oid};
+  return [{type:"text",text:bookingResultText(result)},bookingResultCard(result)];
 }
 async function priceCard(env){
   const cs=await cats(env), bubbles=[];
@@ -217,7 +279,7 @@ function infoCard(){
     txt("電話",{size:"xs",color:LC.gold,weight:"bold",margin:"md"}),txt("0981-878-909",{size:"sm"}),
     txt("營業時間",{size:"xs",color:LC.gold,weight:"bold",margin:"md"}),txt("每天 11:00–21:00",{size:"sm"}),sep(),
     txt("點下面直接 Google 導航到店，或看商家評論。",{size:"xs",color:LC.sub,margin:"md"})],
-    [uriBtn("Google 導航到店",GOOGLE_NAV),
+    [...calendarButtons(o),uriBtn("Google 導航到店",GOOGLE_NAV),
      uriBtn("看 Google 評論／商家",GOOGLE_SHOP,"secondary"),
      {type:"box",layout:"horizontal",spacing:"sm",contents:[
        uriBtn("撥打電話","tel:+886981878909","secondary"),
@@ -265,6 +327,25 @@ async function lineReply(env,replyToken,messages){
     headers:{"content-type":"application/json",authorization:"Bearer "+token},
     body:JSON.stringify({replyToken,messages:Array.isArray(messages)?messages:[messages]})});
 }
+
+async function linePush(env,userId,messages){
+  if(!userId) return false;
+  const token=await getLineAccessToken(env);
+  if(!token) return false;
+  const r=await fetch("https://api.line.me/v2/bot/message/push",{method:"POST",
+    headers:{"content-type":"application/json",authorization:"Bearer "+token},
+    body:JSON.stringify({to:userId,messages:Array.isArray(messages)?messages:[messages]})});
+  return r.ok;
+}
+function lineUserIdFromNote(note){ const m=String(note||"").match(/LINE userId：([A-Za-z0-9_-]+)/); return m?m[1]:""; }
+// 後台把訂單改「已預約」時推播客人確認卡；無 userId（後台新增/官網單）或推播失敗不擋狀態更新
+async function notifyOrderConfirmed(env,order){
+  const userId=lineUserIdFromNote(order&&order.note);
+  if(!userId) return false;
+  const result={itemText:order.item,ds:order.slot_date,t:order.slot_time,price:order.amount,status:"已預約",orderId:order.id};
+  try{ return await linePush(env,userId,[{type:"text",text:bookingResultText(result)},bookingResultCard(result)]); }
+  catch(e){ return false; }
+}
 async function verifyLineSignature(env,rawBody,signature){
   if(!env.LINE_CHANNEL_SECRET || !signature) return false;
   const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(env.LINE_CHANNEL_SECRET),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
@@ -295,7 +376,7 @@ async function handleLineEvent(env,ev){
     return lineReply(env,ev.replyToken,menuCard());
   }
 }
-export const _lineTest = { dateCard, slotsCard, catCard, itemsCard, confirmCard, bookFromLine, priceCard, promoCard, infoCard, menuCard, pausedCard, isAccepting, verifyLineSignature, handleLineEvent, getLineAccessToken, lineReply,
+export const _lineTest = { dateCard, slotsCard, catCard, itemsCard, confirmCard, bookFromLine, priceCard, promoCard, infoCard, menuCard, pausedCard, bookingResultCard, bookingResultText, googleCalendarUrl, icsUrl, buildIcs, calendarButtons, fullDateLabel, linePush, notifyOrderConfirmed, lineUserIdFromNote, isAccepting, verifyLineSignature, handleLineEvent, getLineAccessToken, lineReply,
   _resetTokenCache(){ _lineTokenCache=null; _lineTokenPromise=null; } };
 
 const uid = () => "x" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -313,6 +394,24 @@ export async function onRequest({ request, env, params }) {
       let payload; try { payload = JSON.parse(raw); } catch { return json({ error: "bad json" }, 400); }
       for (const ev of payload.events || []) await handleLineEvent(env, ev);
       return json({ ok: true });
+    }
+
+    if (route.startsWith("calendar/") && route.endsWith(".ics") && method === "GET") {
+      const oid = decodeURIComponent(route.slice(9,-4));
+      const u = new URL(request.url);
+      let o = null;
+      if (oid && oid !== "new") {
+        const row = await env.DB.prepare("SELECT id,item,amount,slot_date,slot_time,status FROM orders WHERE id=?").bind(clean(oid,60)).first();
+        if (!row || row.status === "取消") return json({ error: "訂單不存在" }, 404);
+        o = { orderId: row.id, itemText: row.item, ds: row.slot_date, t: row.slot_time, price: row.amount };
+      } else {
+        const ds = clean(u.searchParams.get("date"),10), t = clean(u.searchParams.get("time"),5);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(ds) || !/^\d{2}:\d{2}$/.test(t)) return json({ error: "日期時間不正確" }, 400);
+        const pr = u.searchParams.get("price");
+        o = { itemText: clean(u.searchParams.get("item"),120) || "果沐美學預約", ds, t, price: pr===""||pr===null?null:Number(pr) };
+      }
+      return new Response(buildIcs(o), { status:200, headers:{ "content-type":"text/calendar; charset=utf-8",
+        "content-disposition":"inline; filename=\"guomu-booking.ics\"", "cache-control":"no-store" } });
     }
     if (route === "items" && method === "GET") {
       const { results } = await env.DB.prepare("SELECT id,cat,code,name,price,desc,active,sort FROM items ORDER BY sort").all();
@@ -436,9 +535,15 @@ export async function onRequest({ request, env, params }) {
         if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d{2}:\d{2}$/.test(time))return json({error:"日期時間不正確"},400);
         if(!["待確認","已預約","已完成","取消"].includes(status))return json({error:"狀態不正確"},400);
         if(["待確認","已預約"].includes(status)){const taken=await env.DB.prepare("SELECT id FROM orders WHERE slot_date=? AND slot_time=? AND status IN ('待確認','已預約') AND id<>?").bind(date,time,id).first();if(taken)return json({error:"slot_taken",message:"同時段已有預約"},409);}
+        const prev=await env.DB.prepare("SELECT status,note FROM orders WHERE id=?").bind(id).first();
+        let note=clean(b.note,500);
+        const prevUid=lineUserIdFromNote(prev&&prev.note);
+        if(prevUid&&!lineUserIdFromNote(note)) note=(note?note+"；":"")+"來源：官方 LINE 原生卡片；LINE userId："+prevUid;
         await env.DB.prepare("INSERT INTO orders (id,customer,item,amount,when_at,slot_date,slot_time,status,note,phone,items_json,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET customer=excluded.customer,item=excluded.item,amount=excluded.amount,when_at=excluded.when_at,slot_date=excluded.slot_date,slot_time=excluded.slot_time,status=excluded.status,note=excluded.note,phone=excluded.phone")
-        .bind(id,clean(b.customer,50),clean(b.item,300),Number(b.amount)||0,date+"T"+time,date,time,status,clean(b.note,500),clean(b.phone,30),"[]",new Date().toISOString()).run();
-        return json({ok:true,id});
+        .bind(id,clean(b.customer,50),clean(b.item,300),Number(b.amount)||0,date+"T"+time,date,time,status,note,clean(b.phone,30),"[]",new Date().toISOString()).run();
+        const notified=status==="已預約"&&(!prev||prev.status!=="已預約")
+          ?await notifyOrderConfirmed(env,{id,item:clean(b.item,300),amount:Number(b.amount)||0,slot_date:date,slot_time:time,note}):false;
+        return json({ok:true,id,notified});
       }
       if (route.startsWith("admin/orders/") && method === "DELETE") {
         await env.DB.prepare("DELETE FROM orders WHERE id=?").bind(clean(route.slice(13),40)).run();return json({ok:true});
@@ -467,12 +572,15 @@ export async function onRequest({ request, env, params }) {
         const b=await request.json(); const st=clean(b.status,10);
         if(!["待確認","已預約","已完成","取消"].includes(st)) return json({error:"狀態不正確"},400);
         const oid=clean(route.slice(13),40);
+        const cur=await env.DB.prepare("SELECT id,item,amount,slot_date,slot_time,status,note FROM orders WHERE id=?").bind(oid).first();
+        if(!cur) return json({error:"訂單不存在"},404);
         if(["待確認","已預約"].includes(st)){
-          const cur=await env.DB.prepare("SELECT slot_date,slot_time FROM orders WHERE id=?").bind(oid).first();
-          if(cur){const taken=await env.DB.prepare("SELECT id FROM orders WHERE slot_date=? AND slot_time=? AND status IN ('待確認','已預約') AND id<>?").bind(cur.slot_date,cur.slot_time,oid).first();
-          if(taken)return json({error:"slot_taken",message:"同時段已有其他預約，不能改回此狀態"},409);}
+          const taken=await env.DB.prepare("SELECT id FROM orders WHERE slot_date=? AND slot_time=? AND status IN ('待確認','已預約') AND id<>?").bind(cur.slot_date,cur.slot_time,oid).first();
+          if(taken)return json({error:"slot_taken",message:"同時段已有其他預約，不能改回此狀態"},409);
         }
-        await env.DB.prepare("UPDATE orders SET status=? WHERE id=?").bind(st,oid).run(); return json({ok:true,status:st});
+        await env.DB.prepare("UPDATE orders SET status=? WHERE id=?").bind(st,oid).run();
+        const notified=st==="已預約"&&cur.status!=="已預約"?await notifyOrderConfirmed(env,cur):false;
+        return json({ok:true,status:st,notified});
       }
       if (route === "admin/state" && method === "PUT") {
         const s = await request.json();
