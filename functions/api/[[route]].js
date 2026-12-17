@@ -156,6 +156,7 @@ function bookingResultCard(o){
   return flex((confirmed?"預約成功":"預約已送出")+"｜"+fullDateLabel(o.ds)+" "+o.t+" "+o.itemText,
     bubble(confirmed?"預約成功":"預約已送出",
       confirmed?"店家已確認，期待見到妳":"待店家確認，確認後會通知妳",[
+      txt("客人："+(o.customerName||"LINE 客人"),{size:"md",weight:"bold",color:LC.rose}),
       {type:"box",layout:"horizontal",spacing:"sm",contents:[
         txt(o.itemText,{size:"md",weight:"bold",flex:3}),
         txt(o.price==null||Number(o.price)===0?"店家確認":money(o.price),{size:"sm",weight:"bold",color:LC.gold,align:"end",flex:2})]},
@@ -172,7 +173,7 @@ function bookingResultCard(o){
 function bookingResultText(o){
   const confirmed=o.status==="已預約";
   return (confirmed?"預約成功，店家已確認":"預約已送出，待店家確認")+"\n"
-    +"日期："+fullDateLabel(o.ds)+" "+o.t+"\n項目："+o.itemText+"\n"
+    +"客人："+(o.customerName||"LINE 客人")+"\n日期："+fullDateLabel(o.ds)+" "+o.t+"\n項目："+o.itemText+"\n"
     +"金額："+(o.price==null||Number(o.price)===0?"店家確認":money(o.price))+"\n"
     +SHOP_NAME+"｜苗栗縣竹南鎮大埔里科專五路 303 號｜"+SHOP_PHONE+"\n"
     +"請提前 5–10 分鐘到店；如需改期或取消，請直接在官方 LINE 傳訊息告知我們。";
@@ -184,8 +185,8 @@ async function bookFromLine(env,ds,t,id,userId){
   const it=await env.DB.prepare("SELECT id,code,name,price FROM items WHERE id=? AND active=1").bind(id).first();
   if(!it) return [bookingEntryCard(false)];
   if(userId){
-    const dup=await env.DB.prepare("SELECT id,item,amount,status FROM orders WHERE slot_date=? AND slot_time=? AND status IN ('待確認','已預約') AND note LIKE ?").bind(ds,t,"%LINE userId："+userId+"%").first();
-    if(dup){ const r={itemText:dup.item,ds,t,price:dup.amount,status:dup.status,orderId:dup.id};
+    const dup=await env.DB.prepare("SELECT id,customer,item,amount,status FROM orders WHERE slot_date=? AND slot_time=? AND status IN ('待確認','已預約') AND note LIKE ?").bind(ds,t,"%LINE userId："+userId+"%").first();
+    if(dup){ const r={customerName:dup.customer,itemText:dup.item,ds,t,price:dup.amount,status:dup.status,orderId:dup.id};
       return [{type:"text",text:bookingResultText(r)},bookingResultCard(r)]; }
   }
   if(!validBookDate(ds,cfg)||!slotList(cfg).includes(t)||slotBlocked(cfg,ds,t)||(ds===fmtDate(now)&&mins(t)<=now.getHours()*60+now.getMinutes()))
@@ -203,7 +204,7 @@ async function bookFromLine(env,ds,t,id,userId){
     .bind(oid,name,itemText,it.price||0,ds+"T"+t,ds,t,"待確認","來源：官方 LINE 原生卡片；LINE userId："+(userId||""),"",JSON.stringify([it]),new Date().toISOString()).run();
   const exist=await env.DB.prepare("SELECT id FROM customers WHERE name=?").bind(name).first();
   if(!exist && name!=="LINE 客人") await env.DB.prepare("INSERT INTO customers (id,name,phone,note) VALUES (?,?,?,?)").bind(uid(),name,"","由官方 LINE 預約自動建立").run();
-  const result={itemText,ds,t,price:it.price,status:"待確認",orderId:oid};
+  const result={customerName:name,itemText,ds,t,price:it.price,status:"待確認",orderId:oid};
   return [{type:"text",text:bookingResultText(result)},bookingResultCard(result)];
 }
 async function priceCard(env,ci,page=0){
@@ -352,7 +353,7 @@ function lineUserIdFromNote(note){ const m=String(note||"").match(/LINE userId�
 async function notifyOrderConfirmed(env,order){
   const userId=lineUserIdFromNote(order&&order.note);
   if(!userId) return false;
-  const result={itemText:order.item,ds:order.slot_date,t:order.slot_time,price:order.amount,status:"已預約",orderId:order.id};
+  const result={customerName:order.customer,itemText:order.item,ds:order.slot_date,t:order.slot_time,price:order.amount,status:"已預約",orderId:order.id};
   try{ return await linePush(env,userId,[{type:"text",text:bookingResultText(result)},bookingResultCard(result)]); }
   catch(e){ return false; }
 }
@@ -567,7 +568,7 @@ export async function onRequest({ request, env, params }) {
         await env.DB.prepare("INSERT INTO orders (id,customer,item,amount,when_at,slot_date,slot_time,status,note,phone,items_json,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET customer=excluded.customer,item=excluded.item,amount=excluded.amount,when_at=excluded.when_at,slot_date=excluded.slot_date,slot_time=excluded.slot_time,status=excluded.status,note=excluded.note,phone=excluded.phone")
         .bind(id,clean(b.customer,50),clean(b.item,300),Number(b.amount)||0,date+"T"+time,date,time,status,note,clean(b.phone,30),"[]",new Date().toISOString()).run();
         const notified=status==="已預約"&&(!prev||prev.status!=="已預約")
-          ?await notifyOrderConfirmed(env,{id,item:clean(b.item,300),amount:Number(b.amount)||0,slot_date:date,slot_time:time,note}):false;
+          ?await notifyOrderConfirmed(env,{id,customer:clean(b.customer,50),item:clean(b.item,300),amount:Number(b.amount)||0,slot_date:date,slot_time:time,note}):false;
         return json({ok:true,id,notified});
       }
       if (route.startsWith("admin/orders/") && method === "DELETE") {
@@ -597,14 +598,14 @@ export async function onRequest({ request, env, params }) {
         const b=await request.json(); const st=clean(b.status,10);
         if(!["待確認","已預約","已完成","取消"].includes(st)) return json({error:"狀態不正確"},400);
         const oid=clean(route.slice(13),40);
-        const cur=await env.DB.prepare("SELECT id,item,amount,slot_date,slot_time,status,note FROM orders WHERE id=?").bind(oid).first();
+        const cur=await env.DB.prepare("SELECT id,customer,item,amount,slot_date,slot_time,status,note FROM orders WHERE id=?").bind(oid).first();
         if(!cur) return json({error:"訂單不存在"},404);
         if(["待確認","已預約"].includes(st)){
           const taken=await env.DB.prepare("SELECT id FROM orders WHERE slot_date=? AND slot_time=? AND status IN ('待確認','已預約') AND id<>?").bind(cur.slot_date,cur.slot_time,oid).first();
           if(taken)return json({error:"slot_taken",message:"同時段已有其他預約，不能改回此狀態"},409);
         }
         await env.DB.prepare("UPDATE orders SET status=? WHERE id=?").bind(st,oid).run();
-        const notified=st==="已預約"&&cur.status!=="已預約"?await notifyOrderConfirmed(env,cur):false;
+        const notified=st==="已預約"?await notifyOrderConfirmed(env,cur):false;
         return json({ok:true,status:st,notified});
       }
       if (route === "admin/state" && method === "PUT") {
