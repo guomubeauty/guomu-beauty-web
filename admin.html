@@ -1,4 +1,8 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>果沐美學｜預約後台</title>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>預約管理｜果沐美學</title>
+<link rel="manifest" href="/admin-manifest.json"><meta name="theme-color" content="#f7f3ee">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="預約管理"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><link rel="icon" type="image/png" href="/icons/icon-192.png">
 <style>
 :root{--pearl:#f7f3ee;--head:#ede6da;--gold:#b08d57;--rose:#c48b8b;--ink:#3a332c;--sub:#8a7d6b;--line:#e3d9c8;--card:#fffdfa}
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#fbf8f3,var(--pearl) 55%,#efe7da);color:var(--ink);font-family:"Noto Serif TC","Songti TC",serif}
@@ -9,12 +13,18 @@ button,.btn{background:var(--gold);color:#fff;border:0;border-radius:999px;paddi
 input,select,textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grow{flex:1}.muted{color:var(--sub);font-size:14px}.tag{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px}
 .switch{font-size:18px;padding:14px 22px}.on{background:#7d927f}.off{background:var(--rose)}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.badge{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 7px;border-radius:999px;background:var(--rose);color:#fff;font-size:14px;vertical-align:middle}
+#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,140%);z-index:99;width:min(92vw,430px);background:#3a332c;color:#f7f3ee;border:1px solid var(--gold);border-radius:16px;padding:16px 18px;box-shadow:0 18px 44px rgba(58,51,44,.35);transition:transform .35s cubic-bezier(.32,.72,0,1);cursor:pointer}
+#toast.show{transform:translate(-50%,0)}#toast b{color:#e8cf9f}
 @media(max-width:640px){table,thead,tbody,tr,td{display:block}thead{display:none}td{border:0;padding:4px 0}tr{border-bottom:1px solid var(--line);padding:10px 0}}
 </style></head><body><div class="wrap">
-<header><div><div class="en">GUOMU BEAUTY · ADMIN</div><h1>果沐美學預約後台</h1><div class="muted">預約、接客、項目價格以後台為主，同步官網與官方 LINE 小卡。</div></div><a class="btn ghost" href="/" style="text-decoration:none;color:var(--ink)">回官網</a></header>
+<header><div><div class="en">GUOMU BEAUTY · ADMIN</div><h1>預約管理 <span id="unreadBadge" class="badge" hidden>0</span></h1><div class="muted">預約、接客、項目價格以後台為主，同步官網與官方 LINE 小卡。</div></div><a class="btn ghost" href="/" style="text-decoration:none;color:var(--ink)">回官網</a></header>
 <section id="login" class="card"><h2 id="loginTitle">後台登入</h2><div class="row"><input id="pw" type="password" class="grow" placeholder="輸入後台密碼" autocomplete="current-password"><button id="loginBtn">登入</button></div><p id="loginMsg" class="muted"></p></section>
 <main id="app" hidden>
 <section class="card"><div class="row"><div class="grow"><h2 style="margin:0">接客開關</h2><p class="muted" id="acceptText">載入中…</p></div><button id="acceptBtn" class="switch">—</button><button class="ghost" id="refresh">重新整理</button></div></section>
+<section class="card"><div class="row"><div class="grow"><h2 style="margin:0">新訂單通知</h2><p class="muted" id="notifyText">開啟後，客人從官方 LINE 預約進來，後台馬上跳通知。</p></div>
+<button id="notifyBtn">開啟通知</button><button class="ghost" id="soundBtn">聲音：開</button><button class="ghost" id="installBtn" hidden>加入主畫面</button></div>
+<p class="muted">加入主畫面變 APP「預約管理」：iPhone 用 Safari 開後台 → 分享 → 加入主畫面；Android 用 Chrome 開後台 → 選單 → 加入主畫面／安裝應用程式。iPhone 通知要先加入主畫面，再從主畫面圖示打開後台按「開啟通知」才會跳；後台關閉時不會即時跳，重新打開會顯示未讀新訂單。</p></section>
 <section><h2>預約訂單管理</h2><div class="card"><div class="grid">
 <input id="oCustomer" placeholder="客人稱呼"><input id="oItem" placeholder="項目"><input id="oDate" type="date"><input id="oTime" type="time" step="1800"><input id="oAmount" type="number" min="0" placeholder="金額"><input id="oPhone" placeholder="電話"><input id="oNote" placeholder="備註">
 <select id="oStatus"><option>待確認</option><option>已預約</option><option>已完成</option><option>取消</option></select></div>
@@ -35,7 +45,7 @@ input,select,textarea{width:100%;padding:11px;border:1px solid var(--line);borde
 </div><div class="row" style="margin-top:10px"><button id="saveItem">新增項目</button><button class="ghost" id="clearItem">清空</button><span class="muted">改完官網與 LINE 價目卡即時同步</span></div></div><div id="items"></div></section>
 <section><h2>更改後台密碼</h2><div class="card"><div class="grid"><input id="oldPw" type="password" placeholder="舊密碼" autocomplete="current-password"><input id="newPw" type="password" placeholder="新密碼（至少 6 字）" autocomplete="new-password"><input id="newPw2" type="password" placeholder="再輸入一次新密碼" autocomplete="new-password"></div><div class="row" style="margin-top:10px"><button id="changePw">更改密碼</button><span class="muted">改完會登出，用新密碼重新登入</span></div></div></section>
 <section><h2>客人列表</h2><div id="customers" class="card"></div></section>
-</main></div>
+</main></div><div id="toast" role="alert"></div>
 <script>
 const $=id=>document.getElementById(id);let token=sessionStorage.getItem("guomu-admin-token")||"",data=null,editId="",editOrderId="",editPromoId="";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -63,7 +73,7 @@ $("items").innerHTML=(data.items||[]).map(i=>`<div class="card"><div class="row"
 document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{const i=data.items.find(x=>x.id===b.dataset.edit);editId=i.id;$("iCat").value=i.cat||"";$("iCode").value=i.code||"";$("iName").value=i.name||"";$("iPrice").value=i.price??"";$("iDesc").value=i.desc||"";$("iSort").value=i.sort??"";$("saveItem").textContent="儲存修改";scrollTo({top:$("iName").offsetTop-120,behavior:"smooth"})});
 document.querySelectorAll("[data-toggle]").forEach(b=>b.onclick=async()=>{const i=data.items.find(x=>x.id===b.dataset.toggle);await api("/api/admin/items",{method:"PUT",body:JSON.stringify({...i,active:!i.active})});load()});
 document.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{if(confirm("確定刪除這個項目？")){await api("/api/admin/items/"+encodeURIComponent(b.dataset.del),{method:"DELETE"});load()}});
-$("customers").innerHTML=(data.customers||[]).length?(data.customers.map(c=>`<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><b>${esc(c.name)}</b><span>${esc(c.phone||"")}</span><span class="muted">${esc(c.note||"")}</span></div>`).join("")):'<span class="muted">尚無客人資料</span>';}
+paintBadge();$("customers").innerHTML=(data.customers||[]).length?(data.customers.map(c=>`<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><b>${esc(c.name)}</b><span>${esc(c.phone||"")}</span><span class="muted">${esc(c.note||"")}</span></div>`).join("")):'<span class="muted">尚無客人資料</span>';}
 $("clearOrder").onclick=()=>{editOrderId="";["oCustomer","oItem","oDate","oTime","oAmount","oPhone","oNote"].forEach(id=>$(id).value="");$("saveOrder").textContent="新增訂單"};
 $("saveOrder").onclick=async()=>{try{await api("/api/admin/orders",{method:editOrderId?"PUT":"POST",body:JSON.stringify({id:editOrderId,customer:$("oCustomer").value,item:$("oItem").value,slot_date:$("oDate").value,slot_time:$("oTime").value,amount:Number($("oAmount").value)||0,phone:$("oPhone").value,note:$("oNote").value,status:$("oStatus").value})});$("clearOrder").click();load()}catch(e){alert(e.message)}};
 $("saveBooking").onclick=async()=>{try{await api("/api/admin/settings",{method:"PUT",body:JSON.stringify({booking:{open:$("bOpen").value,close:$("bClose").value,step:Number($("bStep").value),weeklyOff:[...$("bWeeklyOff").selectedOptions].map(o=>Number(o.value)),closedDates:$("bClosed").value.split(/\s+/).filter(Boolean),blocked:$("bBlocked").value.split("\n").map(x=>x.trim()).filter(Boolean).map(x=>{const[a,b]=x.split(/\s+/);return{date:a,time:b||""}})}})});alert("時段設定已儲存，LINE 與官網同步");load()}catch(e){alert(e.message)}};
@@ -74,5 +84,49 @@ $("refresh").onclick=load;
 $("clearItem").onclick=()=>{editId="";["iCat","iCode","iName","iPrice","iDesc","iSort"].forEach(id=>$(id).value="");$("saveItem").textContent="新增項目"};
 $("saveItem").onclick=async()=>{await api("/api/admin/items",{method:editId?"PUT":"POST",body:JSON.stringify({id:editId,cat:$("iCat").value,code:$("iCode").value,name:$("iName").value,price:$("iPrice").value===""?null:Number($("iPrice").value),desc:$("iDesc").value,sort:Number($("iSort").value)||99,active:true})});$("clearItem").click();load()};
 $("changePw").onclick=async()=>{if($("newPw").value!==$("newPw2").value){alert("兩次新密碼不一致");return}try{await api("/api/admin/password",{method:"PUT",body:JSON.stringify({oldPassword:$("oldPw").value,newPassword:$("newPw").value})});token="";sessionStorage.removeItem("guomu-admin-token");$("pw").value="";$("login").hidden=false;$("app").hidden=true;$("loginMsg").textContent="密碼已更改，請用新密碼登入";alert("密碼已更改，請重新登入")}catch(e){alert(e.message)}};
-checkSetup();if(token)load();
+
+// ---- PWA + 新訂單通知 ----
+let swReg=null,deferredInstall=null;
+if("serviceWorker" in navigator)navigator.serviceWorker.register("/admin-sw.js").then(r=>swReg=r).catch(()=>{});
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;$("installBtn").hidden=false});
+$("installBtn").onclick=async()=>{if(deferredInstall){deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;$("installBtn").hidden=true}};
+let soundOn=localStorage.getItem("guomu-sound")!=="off";
+const paintSound=()=>$("soundBtn").textContent="聲音："+(soundOn?"開":"關");paintSound();
+$("soundBtn").onclick=()=>{soundOn=!soundOn;localStorage.setItem("guomu-sound",soundOn?"on":"off");paintSound();if(soundOn)beep()};
+function beep(){if(!soundOn)return;try{const ctx=new(window.AudioContext||window.webkitAudioContext)();[880,1174].forEach((f,i)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;o.connect(g);g.connect(ctx.destination);g.gain.setValueAtTime(.12,ctx.currentTime+i*.16);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+i*.16+.35);o.start(ctx.currentTime+i*.16);o.stop(ctx.currentTime+i*.16+.4)})}catch(e){}}
+function paintNotify(){$("notifyBtn").textContent=("Notification" in window&&Notification.permission==="granted")?"通知已開啟 · 測試":"開啟通知"}
+paintNotify();
+$("notifyBtn").onclick=async()=>{if(!("Notification" in window)){alert("這個瀏覽器不支援通知，iPhone 請先加入主畫面再從圖示打開");return}
+ if(Notification.permission!=="granted")await Notification.requestPermission();paintNotify();
+ if(Notification.permission==="granted")showNotify("預約管理","通知開啟成功，新預約進來會跳出來提醒妳。");else alert("通知被拒絕，請到手機設定允許「預約管理」通知")};
+function showNotify(title,body){const opt={body,icon:"/icons/icon-192.png",badge:"/icons/icon-192.png",tag:"guomu-order",renotify:true};
+ if(swReg&&swReg.showNotification)swReg.showNotification(title,opt).catch(()=>{try{new Notification(title,opt)}catch(e){}});
+ else try{new Notification(title,opt)}catch(e){}}
+let toastTimer=null;
+function toast(html){const t=$("toast");t.innerHTML=html;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),9000)}
+$("toast").onclick=()=>{$("toast").classList.remove("show");markSeen();document.querySelector("#orders").scrollIntoView({behavior:"smooth"})};
+const seenKey="guomu-seen-orders";
+const getSeen=()=>new Set(JSON.parse(localStorage.getItem(seenKey)||"[]"));
+function markSeen(){if(data)localStorage.setItem(seenKey,JSON.stringify((data.orders||[]).map(o=>o.id)));paintBadge()}
+function unreadOrders(){if(!data)return[];const seen=getSeen();return(data.orders||[]).filter(o=>o.status==="待確認"&&!seen.has(o.id))}
+function paintBadge(){const n=unreadOrders().length,b=$("unreadBadge");b.hidden=!n;b.textContent=n;
+ if(navigator.setAppBadge){n?navigator.setAppBadge(n).catch(()=>{}):navigator.clearAppBadge&&navigator.clearAppBadge().catch(()=>{})}}
+let baselineDone=false,polling=false;
+async function pollOrders(){if(!token||polling||document.hidden)return;polling=true;
+ try{const fresh=await api("/api/admin/data");const oldIds=new Set((data&&data.orders||[]).map(o=>o.id));
+  const incoming=(fresh.orders||[]).filter(o=>!oldIds.has(o.id));
+  data=fresh;render();paintBadge();
+  if(baselineDone&&incoming.length){const o=incoming[0];
+   const when=(o.slot_date||String(o.when||"").slice(0,10))+" "+(o.slot_time||String(o.when||"").slice(11,16));
+   toast(`<b>新預約進來了</b><br>${esc(o.customer)} · ${esc(o.item)}<br>${esc(when)}（點我看訂單）`);
+   beep();if("Notification" in window&&Notification.permission==="granted")
+    showNotify("新預約｜預約管理",`${o.customer} ${o.item} ${when}`);}
+  baselineDone=true;
+ }catch(e){}finally{polling=false}}
+setInterval(pollOrders,20000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)pollOrders()});
+addEventListener("focus",pollOrders);
+if(navigator.serviceWorker)navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.type==="open-orders"){$("toast").click()}});
+
+checkSetup();if(token)load().then(()=>{baselineDone=true;paintBadge()});
 </script></body></html>
