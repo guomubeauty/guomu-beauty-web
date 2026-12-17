@@ -1,0 +1,48 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>果沐美學｜預約後台</title>
+<style>
+:root{--pearl:#f7f3ee;--head:#ede6da;--gold:#b08d57;--rose:#c48b8b;--ink:#3a332c;--sub:#8a7d6b;--line:#e3d9c8;--card:#fffdfa}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#fbf8f3,var(--pearl) 55%,#efe7da);color:var(--ink);font-family:"Noto Serif TC","Songti TC",serif}
+.wrap{max-width:1080px;margin:auto;padding:22px 16px 60px}header{display:flex;justify-content:space-between;align-items:end;gap:16px;border-bottom:1px solid var(--gold);padding-bottom:16px}
+.en{letter-spacing:.32em;color:var(--gold);font-size:11px}h1{margin:4px 0;font-size:clamp(28px,5vw,44px);font-weight:600}h2{margin:28px 0 12px;font-size:22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 12px 34px rgba(122,96,58,.08)}
+button,.btn{background:var(--gold);color:#fff;border:0;border-radius:999px;padding:11px 18px;font:inherit;cursor:pointer}button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}button:disabled{opacity:.5}
+input,select,textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grow{flex:1}.muted{color:var(--sub);font-size:14px}.tag{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px}
+.switch{font-size:18px;padding:14px 22px}.on{background:#7d927f}.off{background:var(--rose)}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+@media(max-width:640px){table,thead,tbody,tr,td{display:block}thead{display:none}td{border:0;padding:4px 0}tr{border-bottom:1px solid var(--line);padding:10px 0}}
+</style></head><body><div class="wrap">
+<header><div><div class="en">GUOMU BEAUTY · ADMIN</div><h1>果沐美學預約後台</h1><div class="muted">預約、接客、項目價格以後台為主，同步官網與官方 LINE 小卡。</div></div><a class="btn ghost" href="/" style="text-decoration:none;color:var(--ink)">回官網</a></header>
+<section id="login" class="card"><h2 id="loginTitle">後台登入</h2><div class="row"><input id="pw" type="password" class="grow" placeholder="輸入後台密碼" autocomplete="current-password"><button id="loginBtn">登入</button></div><p id="loginMsg" class="muted"></p></section>
+<main id="app" hidden>
+<section class="card"><div class="row"><div class="grow"><h2 style="margin:0">接客開關</h2><p class="muted" id="acceptText">載入中…</p></div><button id="acceptBtn" class="switch">—</button><button class="ghost" id="refresh">重新整理</button></div></section>
+<section><h2>今日與未來預約</h2><div id="orders"></div></section>
+<section><h2>項目與價格</h2><div class="card"><div class="grid">
+<input id="iCat" placeholder="分類"><input id="iCode" placeholder="代號（可空）"><input id="iName" placeholder="項目名稱"><input id="iPrice" type="number" min="0" placeholder="價格（空＝店家確認）"><input id="iDesc" placeholder="介紹"><input id="iSort" type="number" placeholder="排序">
+</div><div class="row" style="margin-top:10px"><button id="saveItem">新增項目</button><button class="ghost" id="clearItem">清空</button><span class="muted">改完官網與 LINE 價目卡即時同步</span></div></div><div id="items"></div></section>
+<section><h2>客人列表</h2><div id="customers" class="card"></div></section>
+</main></div>
+<script>
+const $=id=>document.getElementById(id);let token=sessionStorage.getItem("guomu-admin-token")||"",data=null,editId="";
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function api(path,opt={}){const r=await fetch(path,{...opt,headers:{"content-type":"application/json",authorization:"Bearer "+token,...(opt.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||r.status);return d}
+async function checkSetup(){const s=await fetch("/api/admin/status").then(r=>r.json());if(!s.configured)$("loginTitle").textContent="首次設定後台密碼（至少 6 字）";return s.configured}
+$("loginBtn").onclick=async()=>{try{const configured=await checkSetup();const d=await fetch(configured?"/api/admin/login":"/api/admin/setup",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({password:$("pw").value})}).then(r=>r.json());if(!d.token)throw new Error(d.error||"登入失敗");token=d.token;sessionStorage.setItem("guomu-admin-token",token);load()}catch(e){$("loginMsg").textContent=e.message}};
+async function load(){try{data=await api("/api/admin/data");$("login").hidden=true;$("app").hidden=false;render()}catch(e){$("login").hidden=false;$("app").hidden=true}}
+function render(){const on=data.accepting!==false;$("acceptBtn").textContent=on?"接客中 · 點我暫停":"暫停接客 · 點我開啟";$("acceptBtn").className="switch "+(on?"on":"off");$("acceptText").textContent=on?"客人可在官方 LINE 預約。":"LINE 預約卡顯示暫停接客，官網預約鈕同步暫停，不可訂。";
+const today=new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Taipei"});
+const orders=(data.orders||[]).filter(o=>(o.slot_date||String(o.when||"").slice(0,10))>=today);
+$("orders").innerHTML=orders.length?orders.map(o=>`<div class="card"><div class="row"><b>${esc(o.slot_date||String(o.when).slice(0,10))} ${esc(o.slot_time||String(o.when).slice(11,16))}</b><span class="tag">${esc(o.status)}</span><span class="grow">${esc(o.customer)} · ${esc(o.item)} · NT$${Number(o.amount||0).toLocaleString()}</span>
+<select data-order="${esc(o.id)}" style="width:auto">${["待確認","已預約","已完成","取消"].map(s=>`<option ${s===o.status?"selected":""}>${s}</option>`).join("")}</select></div><div class="muted">${esc(o.phone||"")} ${esc(o.note||"")}</div></div>`).join(""):'<div class="card muted">目前沒有未來預約</div>';
+document.querySelectorAll("[data-order]").forEach(sel=>sel.onchange=async()=>{await api("/api/admin/orders/"+encodeURIComponent(sel.dataset.order),{method:"PUT",body:JSON.stringify({status:sel.value})});load()});
+$("items").innerHTML=(data.items||[]).map(i=>`<div class="card"><div class="row"><span class="grow"><b>${esc(i.code?i.code+" ":"")}${esc(i.name)}</b> <span class="muted">${esc(i.cat)} · ${i.price==null?"店家確認":"NT$"+Number(i.price).toLocaleString()} · ${i.active?"上架":"停用"}</span><br><span class="muted">${esc(i.desc||"")}</span></span>
+<button class="ghost" data-edit="${esc(i.id)}">編輯</button><button class="ghost" data-toggle="${esc(i.id)}">${i.active?"停用":"上架"}</button><button class="ghost" data-del="${esc(i.id)}">刪除</button></div></div>`).join("");
+document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{const i=data.items.find(x=>x.id===b.dataset.edit);editId=i.id;$("iCat").value=i.cat||"";$("iCode").value=i.code||"";$("iName").value=i.name||"";$("iPrice").value=i.price??"";$("iDesc").value=i.desc||"";$("iSort").value=i.sort??"";$("saveItem").textContent="儲存修改";scrollTo({top:$("iName").offsetTop-120,behavior:"smooth"})});
+document.querySelectorAll("[data-toggle]").forEach(b=>b.onclick=async()=>{const i=data.items.find(x=>x.id===b.dataset.toggle);await api("/api/admin/items",{method:"PUT",body:JSON.stringify({...i,active:!i.active})});load()});
+document.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{if(confirm("確定刪除這個項目？")){await api("/api/admin/items/"+encodeURIComponent(b.dataset.del),{method:"DELETE"});load()}});
+$("customers").innerHTML=(data.customers||[]).length?(data.customers.map(c=>`<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><b>${esc(c.name)}</b><span>${esc(c.phone||"")}</span><span class="muted">${esc(c.note||"")}</span></div>`).join("")):'<span class="muted">尚無客人資料</span>';}
+$("acceptBtn").onclick=async()=>{await api("/api/admin/settings",{method:"PUT",body:JSON.stringify({accepting:data.accepting===false})});load()};
+$("refresh").onclick=load;
+$("clearItem").onclick=()=>{editId="";["iCat","iCode","iName","iPrice","iDesc","iSort"].forEach(id=>$(id).value="");$("saveItem").textContent="新增項目"};
+$("saveItem").onclick=async()=>{await api("/api/admin/items",{method:editId?"PUT":"POST",body:JSON.stringify({id:editId,cat:$("iCat").value,code:$("iCode").value,name:$("iName").value,price:$("iPrice").value===""?null:Number($("iPrice").value),desc:$("iDesc").value,sort:Number($("iSort").value)||99,active:true})});$("clearItem").click();load()};
+checkSetup();if(token)load();
+</script></body></html>
