@@ -53,6 +53,7 @@ function dateLabel(ds){ const d=new Date(ds+"T12:00:00"); return (d.getMonth()+1
 const txt = (t,o={}) => ({type:"text",text:String(t),wrap:true,color:LC.ink,...o});
 const btn = (label,data,style="primary") => ({type:"button",style,height:"sm",color:style==="primary"?LC.gold:undefined,action:{type:"postback",label,data,displayText:label}});
 const msgBtn = (label,text) => ({type:"button",style:"primary",height:"sm",color:LC.gold,action:{type:"message",label,text}});
+const uriBtn = (label,uri,style="primary") => ({type:"button",style,height:"sm",color:style==="primary"?LC.gold:undefined,action:{type:"uri",label,uri}});
 function bubble(title,sub,bodyContents,footerContents){
   const b={type:"bubble",size:"mega",styles:{header:{backgroundColor:LC.head},body:{backgroundColor:LC.bg},footer:{backgroundColor:LC.bg}},
     header:{type:"box",layout:"vertical",paddingAll:"16px",contents:[txt("GUOMU BEAUTY",{size:"xxs",color:LC.gold,weight:"bold"}),txt(title,{size:"xl",weight:"bold",margin:"sm"}),...(sub?[txt(sub,{size:"xs",color:LC.sub,margin:"sm"})]:[])]},
@@ -63,13 +64,46 @@ function bubble(title,sub,bodyContents,footerContents){
 const flex = (alt,bubbles) => ({type:"flex",altText:alt,contents:Array.isArray(bubbles)?{type:"carousel",contents:bubbles}:bubbles});
 const sep = () => ({type:"separator",margin:"md",color:LC.line});
 
-function dateCard(){
-  const now=taipeiNow(), rows=[];
-  for(let i=0;i<7;i++){ const d=new Date(now); d.setDate(now.getDate()+i); const ds=fmtDate(d);
-    rows.push(btn((i===0?"今天 ":i===1?"明天 ":"")+dateLabel(ds),"a=slots&d="+ds, i===0?"primary":"secondary")); }
-  return flex("選擇預約日期",bubble("線上預約","選一個日期，每天 11:00–21:00",rows,[msgBtn("看價目表","價目")]));
+// 未來 14 天（與官網一致）：左右捲動兩頁（本週／下週），每格標剩餘時段
+// 剩餘數與官網同一 D1 即時計算：已被訂（待確認／已預約）與今天已過時間都扣除
+const BOOK_DAYS=14, SLOT_TOTAL=20; // 11:00–20:30 每半點一格
+async function dateCard(env){
+  const now=taipeiNow(), today=fmtDate(now), nowMin=now.getHours()*60+now.getMinutes();
+  const end=new Date(now); end.setDate(now.getDate()+BOOK_DAYS-1);
+  const bookedCount={};
+  if(env && env.DB){
+    const {results}=await env.DB.prepare(
+      "SELECT slot_date,COUNT(*) AS n FROM orders WHERE status IN ('待確認','已預約') AND slot_date>=? AND slot_date<=? GROUP BY slot_date")
+      .bind(today,fmtDate(end)).all();
+    for(const r of results) bookedCount[r.slot_date]=Number(r.n)||0;
+  }
+  const pages=[["本週","今天起 7 天"],["下週","再往後 7 天"]].map(([title,sub],page)=>{
+    const cells=[];
+    for(let i=page*7;i<page*7+7;i++){
+      const d=new Date(now); d.setDate(now.getDate()+i); const ds=fmtDate(d);
+      let remain=SLOT_TOTAL-(bookedCount[ds]||0);
+      if(i===0){ let past=0; for(let m=11*60;m<=20*60+30;m+=30) if(m<=nowMin) past++; remain-=past; }
+      remain=Math.max(0,remain);
+      const label=(i===0?"今天 ":i===1?"明天 ":"")+dateLabel(ds)+(remain?` 剩${remain}`:" 已滿");
+      cells.push(btn(label,"a=slots&d="+ds, i===0?"primary":"secondary"));
+    }
+    const rows=[];
+    for(let i=0;i<cells.length;i+=2)
+      rows.push({type:"box",layout:"horizontal",spacing:"sm",contents:cells.slice(i,i+2)});
+    return bubble("線上預約 · "+title,"未來 14 天任選 · 每天 11:00–21:00 · "+sub,[
+      txt("左右滑動看下週，已被預約的時段不會出現。",{size:"xs",color:LC.sub}),sep(),...rows],
+      [msgBtn("看價目表","價目")]);
+  });
+  return flex("選擇預約日期（未來 14 天）",pages);
+}
+function validBookDate(ds){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(ds||"")) return false;
+  const now=taipeiNow(), today=fmtDate(now);
+  const end=new Date(now); end.setDate(now.getDate()+BOOK_DAYS-1);
+  return ds>=today && ds<=fmtDate(end);
 }
 async function slotsCard(env,ds){
+  if(!validBookDate(ds)) return dateCard(env);
   const {results}=await env.DB.prepare("SELECT slot_time FROM orders WHERE slot_date=? AND status IN ('待確認','已預約')").bind(ds).all();
   const taken=new Set(results.map(r=>r.slot_time));
   const now=taipeiNow(), isToday=ds===fmtDate(now), nowMin=now.getHours()*60+now.getMinutes();
@@ -103,7 +137,7 @@ async function itemsCard(env,ds,t,ci){
 }
 async function confirmCard(env,ds,t,id){
   const it=await env.DB.prepare("SELECT id,cat,code,name,price,desc FROM items WHERE id=? AND active=1").bind(id).first();
-  if(!it) return dateCard();
+  if(!it) return await dateCard(env);
   return flex("確認預約",bubble("確認預約","送出後店家回覆確認，才算預約成功",[
     txt((it.code?it.code+" ":"")+it.name,{size:"lg",weight:"bold"}),
     txt(it.cat,{size:"xs",color:LC.sub}),
@@ -116,7 +150,7 @@ async function bookFromLine(env,ds,t,id,userId){
   const taken=await env.DB.prepare("SELECT id FROM orders WHERE slot_date=? AND slot_time=? AND status IN ('待確認','已預約')").bind(ds,t).first();
   if(taken){ const c=await slotsCard(env,ds); return [{type:"text",text:"這個時段剛被預約走了，請換一個時間。"},c]; }
   const it=await env.DB.prepare("SELECT id,code,name,price FROM items WHERE id=? AND active=1").bind(id).first();
-  if(!it) return [dateCard()];
+  if(!it) return [await dateCard(env)];
   let name="LINE 客人";
   const profileToken=userId?await getLineAccessToken(env):null;
   if(userId && profileToken){
@@ -154,13 +188,21 @@ function promoCard(){
     txt("私密全除新客 85 折",{size:"md",weight:"bold",margin:"md"}),txt("巴西式全除 V.I.O",{size:"sm",color:LC.sub})],
     [msgBtn("線上預約","預約"),msgBtn("看價目表","價目")]));
 }
+const SHOP_ADDR="苗栗縣竹南鎮大埔里科專五路303號";
+const GOOGLE_NAV="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent("果沐美學 "+SHOP_ADDR);
+const GOOGLE_SHOP="https://share.google/kJIdRhwWz5bi9mPFH"; // Google 商家頁（評論／商家資訊）
 function infoCard(){
-  return flex("店家資訊",bubble("果沐美學","竹南大埔 · 全預約制",[
+  return flex("店家資訊",bubble("果沐美學","竹南大埔 · 全預約制 · Google ★5.0",[
     txt("地址",{size:"xs",color:LC.gold,weight:"bold"}),txt("苗栗縣竹南鎮大埔里科專五路 303 號",{size:"sm"}),
     txt("電話",{size:"xs",color:LC.gold,weight:"bold",margin:"md"}),txt("0981-878-909",{size:"sm"}),
-    txt("營業時間",{size:"xs",color:LC.gold,weight:"bold",margin:"md"}),txt("每天 11:00–21:00",{size:"sm"})],
-    [{type:"button",style:"primary",height:"sm",color:LC.gold,action:{type:"uri",label:"撥打電話",uri:"tel:+886981878909"}},
-     msgBtn("線上預約","預約"),msgBtn("看價目表","價目")]));
+    txt("營業時間",{size:"xs",color:LC.gold,weight:"bold",margin:"md"}),txt("每天 11:00–21:00",{size:"sm"}),sep(),
+    txt("點下面直接 Google 導航到店，或看商家評論。",{size:"xs",color:LC.sub,margin:"md"})],
+    [uriBtn("Google 導航到店",GOOGLE_NAV),
+     uriBtn("看 Google 評論／商家",GOOGLE_SHOP,"secondary"),
+     {type:"box",layout:"horizontal",spacing:"sm",contents:[
+       uriBtn("撥打電話","tel:+886981878909","secondary"),
+       uriBtn("官方網站","https://uc0981878909.com","secondary")]},
+     msgBtn("線上預約","預約")]));
 }
 function menuCard(){
   return flex("果沐美學選單",bubble("果沐美學","熱蠟除毛 · 科技皮膚管理 · 奈米霧唇",
@@ -215,7 +257,7 @@ async function handleLineEvent(env,ev){
   if(ev.type==="follow") return lineReply(env,ev.replyToken,[{type:"text",text:"歡迎加入果沐美學🥑\n點下面直接預約、看價目，店家確認後會在這裡回覆妳。"},menuCard()]);
   if(ev.type==="postback"){
     const p=new URLSearchParams(ev.postback.data||""), a=p.get("a"), d=p.get("d"), t=p.get("t");
-    if(a==="date") return lineReply(env,ev.replyToken,dateCard());
+    if(a==="date") return lineReply(env,ev.replyToken,await dateCard(env));
     if(a==="slots"&&d) return lineReply(env,ev.replyToken,await slotsCard(env,d));
     if(a==="cat"&&d&&t) return lineReply(env,ev.replyToken,await catCard(env,d,t));
     if(a==="items"&&d&&t) return lineReply(env,ev.replyToken,await itemsCard(env,d,t,p.get("c")));
@@ -225,7 +267,7 @@ async function handleLineEvent(env,ev){
   }
   if(ev.type==="message" && ev.message.type==="text"){
     const s=String(ev.message.text||"").trim();
-    if(/預約|線上預約|訂位/.test(s)) return lineReply(env,ev.replyToken,dateCard());
+    if(/預約|線上預約|訂位/.test(s)) return lineReply(env,ev.replyToken,await dateCard(env));
     if(/價目|價格|菜單|多少錢/.test(s)) return lineReply(env,ev.replyToken,await priceCard(env));
     if(/活動|優惠|折扣/.test(s)) return lineReply(env,ev.replyToken,promoCard());
     if(/資訊|地址|電話|營業|在哪/.test(s)) return lineReply(env,ev.replyToken,infoCard());
