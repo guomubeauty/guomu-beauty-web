@@ -62,6 +62,7 @@ const LC = { bg:"#F7F3EE", head:"#EDE6DA", gold:"#B08D57", rose:"#C48B8B", ink:"
 const money = p => p == null ? "店家確認" : "NT$" + Number(p).toLocaleString("zh-TW");
 function taipeiNow(){ return new Date(new Date().toLocaleString("en-US",{timeZone:"Asia/Taipei"})); }
 function fmtDate(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function validBookDate(ds){const now=taipeiNow(),today=fmtDate(now),max=fmtDate(new Date(now.getFullYear(),now.getMonth()+4,0));return ds>=today&&ds<=max}
 const WD = ["日","一","二","三","四","五","六"];
 function dateLabel(ds){ const d=new Date(ds+"T12:00:00"); return (d.getMonth()+1)+"/"+d.getDate()+"（"+WD[d.getDay()]+"）"; }
 const txt = (t,o={}) => ({type:"text",text:String(t),wrap:true,color:LC.ink,...o});
