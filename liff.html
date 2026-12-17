@@ -28,6 +28,7 @@ body{margin:0;font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif;
 .panel{animation:slideIn .38s cubic-bezier(.32,.72,0,1)}
 @keyframes slideIn{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
 .picked{font-size:11px;font-weight:800;color:#8c6f4d;background:#f7f1ea;border:1px solid #e6dccb;border-radius:8px;padding:6px 8px;text-align:center;line-height:1.5}
+.promos{display:flex;flex-direction:column;gap:4px;margin-top:6px}.promo{width:100%;text-align:left;border:1px solid #e3cdb9;background:linear-gradient(120deg,#fbf3e8,#f7ecec);border-radius:9px;padding:7px 9px;cursor:pointer;color:#222b33}.promo b{font-size:11px}.promo .big{float:right;color:#a97e87;font-size:13px;font-weight:900}.promo small{display:block;color:#7d8891;font-size:9px;line-height:1.5;margin-top:2px}.promo.sel{outline:2px solid #b08d68}.promo-h{font-size:10px;font-weight:900;color:#8c6f4d;letter-spacing:.08em;margin-top:2px}
 .cats{display:flex;gap:4px;overflow-x:auto;padding:6px 0 5px;scrollbar-width:none}
 .cats::-webkit-scrollbar{display:none}
 .cat{flex:none;border:1px solid #ddd4c6;background:#f7f3ee;color:#6d5a41;border-radius:999px;font-size:10px;font-weight:700;padding:5px 9px;cursor:pointer;white-space:nowrap}
@@ -53,11 +54,12 @@ body{margin:0;font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif;
 <section id="cal" class="card panel">
  <div class="head"><button class="arrow" id="prevM" aria-label="上一個月">‹</button><b id="monthTitle"></b><button class="arrow" id="nextM" aria-label="下一個月">›</button></div>
  <div class="viewport" id="calView"><div class="track" id="calTrack"></div></div>
- <div class="hint" id="hint">一次顯示一個月，左右鍵切換月份，點選想要的日期。</div>
+ <div class="picked hidden" id="pickedItem" style="margin-bottom:5px"></div><div class="hint" id="hint">一次顯示一個月，左右鍵切換月份，點選想要的日期。</div>
 </section>
 
 <section id="itemSec" class="card panel hidden">
  <div class="picked" id="pickedDate"></div>
+ <div class="promos" id="promos"></div>
  <div class="cats" id="cats"></div>
  <div class="items" id="items"></div>
  <div class="hint">選好項目送出，業主會親自在官方 LINE 回覆確認。</div>
@@ -69,7 +71,11 @@ body{margin:0;font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif;
 <script>
 const $=id=>document.getElementById(id),WD=['日','一','二','三','四','五','六'];
 let monthIdx=0,date='',profile=null,accepting=true,cfg={closedDates:[],weeklyOff:[]};
-let allItems=[],cat='',selItem=null,step=1;
+let allItems=[],allPromos=[],cat='',selItem=null,selPromo=null,step=1;
+const _qs=new URLSearchParams(location.search);
+let _flow=_qs.get('flow')||'';
+if(!_flow&&_qs.get('liff.state')){try{_flow=new URLSearchParams(_qs.get('liff.state').replace(/^\?/,'')).get('flow')||''}catch(e){}}
+const itemFirst=_flow==='item'||_flow==='promo';
 const now=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Taipei'}));
 const fmt=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const today=fmt(now);
@@ -86,7 +92,7 @@ function renderCal(){
   for(let d=1;d<=days;d++){const ds=fmt(new Date(y,mo,d)),b=document.createElement('button');
    b.className='day'+(ds===today?' today':'')+(ds===date?' sel':'');b.textContent=d;
    b.disabled=!accepting||ds<today||closed(ds);
-   b.onclick=()=>{date=ds;goStep(2)};g.appendChild(b)}
+   b.onclick=()=>{date=ds;if(itemFirst){renderCal();sync()}else goStep(2)};g.appendChild(b)}
   track.appendChild(div)}
  moveMonth(false);
 }
@@ -100,7 +106,25 @@ $('nextM').onclick=()=>{if(monthIdx<3){monthIdx++;moveMonth()}};
 let sx=0;$('calView').addEventListener('touchstart',e=>sx=e.touches[0].clientX,{passive:true});
 $('calView').addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-sx;
  if(dx<-45&&monthIdx<3)monthIdx++;if(dx>45&&monthIdx>0)monthIdx--;moveMonth()},{passive:true});
-function renderItems(){
+function promoItem(pr){const t=(pr.title||'')+(pr.content||'');
+ if(/巴西|私密/.test(t))return allItems.find(i=>/巴西/.test(i.name));
+ if(/小 ?V|壽星/.test(t))return allItems.find(i=>i.code==='T1');
+ return null}
+function renderPromos(){const el=$('promos');el.innerHTML='';
+ if(!allPromos.length)return;
+ const h=document.createElement('div');h.className='promo-h';h.textContent='本月優惠活動（點選直接帶入預約）';el.appendChild(h);
+ allPromos.forEach(pr=>{const b=document.createElement('button');
+  b.className='promo'+(selPromo&&selPromo.id===pr.id?' sel':'');
+  const big=document.createElement('span');big.className='big';big.textContent=pr.big||'';
+  const t=document.createElement('b');t.textContent=pr.title;
+  const c=document.createElement('small');c.textContent=pr.content||'';
+  b.append(big,t,c);
+  b.onclick=()=>{selPromo=selPromo&&selPromo.id===pr.id?null:pr;
+   const rel=selPromo?promoItem(selPromo):null;
+   if(rel){selItem=rel;cat=rel.cat;if(itemFirst&&step===1){goStep(2);return}}
+   renderPromos();renderItems();sync()};
+  el.appendChild(b)})}
+function renderItems(){renderPromos();
  const cats=[...new Set(allItems.map(i=>i.cat).filter(Boolean))];
  if(!cats.includes(cat))cat=cats[0]||'';
  const cEl=$('cats');cEl.innerHTML='';
@@ -114,29 +138,36 @@ function renderItems(){
   const nm=document.createElement('span');nm.className='nm';
   nm.textContent=(i.code?i.code+' ':'')+i.name;
   const pr=document.createElement('span');pr.className='pr';pr.textContent=money(i.price);
-  b.append(nm,pr);b.onclick=()=>{selItem=i;renderItems();sync()};list.appendChild(b)});
+  b.append(nm,pr);b.onclick=()=>{selItem=i;if(itemFirst&&step===1)goStep(2);else{renderItems();sync()}};list.appendChild(b)});
 }
 function goStep(n){step=n;
- $('cal').classList.toggle('hidden',n!==1);
- $('itemSec').classList.toggle('hidden',n!==2);
+ const showCal=itemFirst?n===2:n===1;
+ $('cal').classList.toggle('hidden',!showCal);
+ $('itemSec').classList.toggle('hidden',showCal);
  $('step1').classList.toggle('on',n===1);
  $('step2').classList.toggle('on',n===2);
  $('back').style.display=n===2?'block':'none';
- if(n===2){$('pickedDate').textContent='已選日期：'+fullDate(date);renderItems()}
- const sec=n===1?$('cal'):$('itemSec');
+ $('back').textContent=itemFirst?'← 改項目':'← 改日期';
+ if(showCal){const pi=$('pickedItem');
+  if(itemFirst&&selItem){pi.classList.remove('hidden');pi.textContent='已選項目：'+selItem.name+'｜'+money(selItem.price)}
+  else pi.classList.add('hidden');
+  renderCal()}
+ else{$('pickedDate').textContent=date?'已選日期：'+fullDate(date):(itemFirst?'最新活動預約：先選項目，再選日期':'請選一個項目');
+  renderItems()}
+ const sec=showCal?$('cal'):$('itemSec');
  sec.classList.remove('panel');void sec.offsetWidth;sec.classList.add('panel');
  sync();
 }
-$('back').onclick=()=>{renderCal();goStep(1)};
-function sync(){$('send').disabled=!accepting||!date||(step===2&&!selItem);
+$('back').onclick=()=>goStep(1);
+function sync(){$('send').disabled=!accepting||!date||!selItem;
  $('send').textContent=!accepting?'目前暫停接客'
-  :step===1?'先選日期'
-  :selItem?('送出預約｜'+money(selItem.price))
-  :'請選一個項目'}
+  :(date&&selItem)?('送出預約｜'+money(selItem.price))
+  :step===1?(itemFirst?'先選項目':'先選日期')
+  :itemFirst?'請選日期':'請選一個項目'}
 $('send').onclick=async()=>{
- if(step!==2||!date||!selItem)return;
+ if(!date||!selItem)return;
  $('send').disabled=true;$('send').textContent='送出中…';
- const note=profile?('LINE userId：'+profile.userId):'';
+ const note=[profile?('LINE userId：'+profile.userId):'',selPromo?('優惠活動：'+selPromo.title+(selPromo.big?' '+selPromo.big:'')):''].filter(Boolean).join('；');
  try{
   const r=await fetch('/api/bookings',{method:'POST',headers:{'content-type':'application/json'},
    body:JSON.stringify({date,dateOnly:true,itemIds:[selItem.id],
@@ -144,7 +175,7 @@ $('send').onclick=async()=>{
   if(!r.ok)throw new Error('bad');
   $('itemSec').classList.add('hidden');$('bar').classList.add('hidden');$('steps').classList.add('hidden');
   $('done').classList.remove('hidden');
-  $('doneText').textContent=fullDate(date)+'｜'+selItem.name+'｜'+money(selItem.price);
+  $('doneText').textContent=fullDate(date)+'｜'+selItem.name+'｜'+money(selItem.price)+(selPromo?'｜優惠：'+selPromo.title:'');
  }catch(e){alert('送出失敗，請直接私訊官方 LINE');sync()}
 };
 async function load(){
@@ -152,10 +183,13 @@ async function load(){
   accepting=s.accepting;cfg={...cfg,...s.booking};
   if(!accepting)$('hint').textContent='目前暫停接客，請私訊官方 LINE。';
  }catch(e){}
+ try{const pd=await fetch('/api/promos').then(r=>r.json());allPromos=pd.promos||[]}catch(e){}
  try{const d=await fetch('/api/items').then(r=>r.json());
   allItems=(d.items||[]).filter(i=>i.active!==false&&i.active!==0);
  }catch(e){}
- renderCal();sync();
+ $('step1').textContent=itemFirst?'1　選項目':'1　選日期';
+ $('step2').textContent=itemFirst?'2　選日期':'2　選項目';
+ goStep(1);
 }
 (async()=>{const id=new URLSearchParams(location.search).get('liffId');
  if(id&&window.liff){try{await liff.init({liffId:id});
