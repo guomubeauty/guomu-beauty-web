@@ -55,10 +55,10 @@ const btn = (label,data,style="primary") => ({type:"button",style,height:"sm",co
 const msgBtn = (label,text) => ({type:"button",style:"primary",height:"sm",color:LC.gold,action:{type:"message",label,text}});
 const uriBtn = (label,uri,style="primary") => ({type:"button",style,height:"sm",color:style==="primary"?LC.gold:undefined,action:{type:"uri",label,uri}});
 function bubble(title,sub,bodyContents,footerContents){
-  const b={type:"bubble",size:"mega",styles:{header:{backgroundColor:LC.head},body:{backgroundColor:LC.bg},footer:{backgroundColor:LC.bg}},
-    header:{type:"box",layout:"vertical",paddingAll:"16px",contents:[txt("GUOMU BEAUTY",{size:"xxs",color:LC.gold,weight:"bold"}),txt(title,{size:"xl",weight:"bold",margin:"sm"}),...(sub?[txt(sub,{size:"xs",color:LC.sub,margin:"sm"})]:[])]},
-    body:{type:"box",layout:"vertical",spacing:"sm",paddingAll:"16px",contents:bodyContents}};
-  if(footerContents) b.footer={type:"box",layout:"vertical",spacing:"sm",paddingAll:"16px",contents:footerContents};
+  const b={type:"bubble",size:"kilo",styles:{header:{backgroundColor:LC.head},body:{backgroundColor:LC.bg},footer:{backgroundColor:LC.bg}},
+    header:{type:"box",layout:"vertical",paddingAll:"12px",contents:[txt("GUOMU BEAUTY",{size:"xxs",color:LC.gold,weight:"bold"}),txt(title,{size:"lg",weight:"bold",margin:"sm"}),...(sub?[txt(sub,{size:"xs",color:LC.sub,margin:"sm"})]:[])]},
+    body:{type:"box",layout:"vertical",spacing:"sm",paddingAll:"12px",contents:bodyContents}};
+  if(footerContents) b.footer={type:"box",layout:"vertical",spacing:"sm",paddingAll:"12px",contents:footerContents};
   return b;
 }
 const flex = (alt,bubbles) => ({type:"flex",altText:alt,contents:Array.isArray(bubbles)?{type:"carousel",contents:bubbles}:bubbles});
@@ -90,8 +90,8 @@ async function dateCard(env){
     const rows=[];
     for(let i=0;i<cells.length;i+=2)
       rows.push({type:"box",layout:"horizontal",spacing:"sm",contents:cells.slice(i,i+2)});
-    return bubble("線上預約 · "+title,"未來 14 天任選 · 每天 11:00–21:00 · "+sub,[
-      txt("左右滑動看下週，已被預約的時段不會出現。",{size:"xs",color:LC.sub}),sep(),...rows],
+    return bubble("線上預約 · "+title,"14天任選 · 11:00–21:00 · "+sub,[
+      txt("左右滑看下週，已約時段不顯示。",{size:"xs",color:LC.sub}),sep(),...rows],
       [msgBtn("看價目表","價目")]);
   });
   return flex("選擇預約日期（未來 14 天）",pages);
@@ -112,7 +112,7 @@ async function slotsCard(env,ds){
     if(taken.has(t)) continue; if(isToday && m<=nowMin) continue; slots.push(t); }
   if(!slots.length) return flex("時段已滿",bubble(dateLabel(ds),"這天可預約時段已滿，請換一天",[txt("已被預約的時段不會顯示。",{size:"sm",color:LC.sub})],[btn("換日期","a=date")]));
   const rows=[];
-  for(let i=0;i<slots.length;i+=4) rows.push({type:"box",layout:"horizontal",spacing:"sm",contents:slots.slice(i,i+4).map(t=>btn(t,"a=cat&d="+ds+"&t="+t,"secondary"))});
+  for(let i=0;i<slots.length;i+=3) rows.push({type:"box",layout:"horizontal",spacing:"sm",contents:slots.slice(i,i+3).map(t=>btn(t,"a=cat&d="+ds+"&t="+t,"secondary"))});
   return flex("選擇預約時段",bubble(dateLabel(ds)+" 可預約時段","點一個時間，已被訂走的不會顯示",rows,[btn("換日期","a=date","secondary")]));
 }
 async function cats(env){
@@ -127,9 +127,9 @@ async function itemsCard(env,ds,t,ci){
   const cs=await cats(env), cat=cs[Number(ci)]||cs[0];
   const {results}=await env.DB.prepare("SELECT id,code,name,price FROM items WHERE active=1 AND cat=? ORDER BY sort").bind(cat).all();
   const bubbles=[];
-  for(let i=0;i<results.length;i+=6){
-    const chunk=results.slice(i,i+6);
-    bubbles.push(bubble(cat,dateLabel(ds)+" "+t+" · 價格與官網同步",chunk.flatMap(it=>[
+  for(let i=0;i<results.length;i+=5){
+    const chunk=results.slice(i,i+5);
+    bubbles.push(bubble(cat,dateLabel(ds)+" "+t+" · 同步價",chunk.flatMap(it=>[
       {type:"box",layout:"horizontal",contents:[txt((it.code?it.code+" ":"")+it.name,{size:"sm",flex:3}),txt(money(it.price),{size:"sm",weight:"bold",color:LC.gold,align:"end",flex:2})]},
       btn("預約這個","a=confirm&d="+ds+"&t="+t+"&i="+it.id),sep()]).slice(0,-1)));
   }
@@ -173,8 +173,8 @@ async function priceCard(env){
   const cs=await cats(env), bubbles=[];
   for(const cat of cs){
     const {results}=await env.DB.prepare("SELECT code,name,price FROM items WHERE active=1 AND cat=? ORDER BY sort").bind(cat).all();
-    for(let i=0;i<results.length;i+=10){
-      bubbles.push(bubble(cat,"價格與官網同步，後台改價即時更新",results.slice(i,i+10).map(it=>
+    for(let i=0;i<results.length;i+=8){
+      bubbles.push(bubble(cat,"與官網同步價",results.slice(i,i+8).map(it=>
         ({type:"box",layout:"horizontal",contents:[txt((it.code?it.code+" ":"")+it.name,{size:"sm",flex:3}),txt(money(it.price),{size:"sm",weight:"bold",color:LC.gold,align:"end",flex:2})]})),
         [msgBtn("線上預約","預約")]));
     }
