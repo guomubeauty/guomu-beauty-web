@@ -2534,8 +2534,10 @@ $("toastUndo").onclick=function(){if(undoFn)undoFn();$("toast").classList.remove
 var picked={},activeCat="全部",keyword="";
 var wizStep=1,wizCat="全部",selDate="",selTime="",selDate2="",selTime2="",secondOpen=false;
 function activeItems(){return state.items.filter(function(i){return i.active}).sort(function(a,b){return(a.sort||99)-(b.sort||99)})}
+function liveCats(){var seen={},out=[];CATS.forEach(function(c){if(activeItems().some(function(i){return i.cat===c})){seen[c]=1;out.push(c)}});
+ activeItems().forEach(function(i){if(i.cat&&!seen[i.cat]){seen[i.cat]=1;out.push(i.cat)}});return out}
 function renderMenuTools(){
- var cats=["全部"].concat(CATS.filter(function(c){return activeItems().some(function(i){return i.cat===c})}));
+ var cats=["全部"].concat(liveCats());
  var box=$("menuTools"),btns=box.querySelectorAll("[data-cat]");
  /* 分類沒變就只換選中狀態，不重建整排按鈕（避免點選時整排重繪閃一下） */
  if(btns.length===cats.length&&Array.prototype.every.call(btns,function(b,i){return b.getAttribute("data-cat")===cats[i]})){
@@ -2555,7 +2557,7 @@ function syncAddBtn(id){
 function renderMenu(){
  renderMenuTools();
  var html="";
- CATS.forEach(function(cat){
+ liveCats().forEach(function(cat){
   if(activeCat!=="全部"&&cat!==activeCat)return;
   var list=activeItems().filter(function(i){return i.cat===cat});
   if(!list.length)return;
@@ -3644,10 +3646,12 @@ fromHash(true); /* 深連結進站直接到位，不播過場 */
 })();
 </script>
 <script>fetch("/api/promos").then(r=>r.json()).then(d=>{var ps=(d.promos||[]).filter(p=>p.active!==false);if(!ps.length)return;var grid=document.querySelector(".promo-grid");if(!grid)return;var esc=function(x){return String(x||"").replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})};
-grid.innerHTML=ps.slice(0,2).map(function(p){return '<div class="promo-cell"><h3>'+esc(p.title)+'</h3>'+(p.big?'<p class="big">'+esc(p.big)+'</p>':'')+'<p>'+esc(p.content)+'</p>'+(p.image_text?'<small>'+esc(p.image_text)+'</small>':'')+'</div>'}).join("");
-var ex=document.querySelector(".promo-extra");if(ex&&ps[2]){ex.innerHTML='<div><h3>'+esc(ps[2].title)+'</h3><p>'+esc(ps[2].content)+'</p></div><div class="big">'+esc(ps[2].big||"")+'</div>'}else if(ex&&ps.length<3){ex.style.display="none"}
+grid.innerHTML=ps.map(function(p){return '<div class="promo-cell"><h3>'+esc(p.title)+'</h3>'+(p.big?'<p class="big">'+esc(p.big)+'</p>':'')+'<p>'+esc(p.content)+'</p>'+(p.image_text?'<small>'+esc(p.image_text)+'</small>':'')+'</div>'}).join("");
+var ex=document.querySelector(".promo-extra");if(ex)ex.style.display="none";
 var title=document.querySelector("#page-promo .page-title b");if(title)title.textContent="最新活動";var h2=document.querySelector(".promo h2");if(h2)h2.textContent="最新活動";
 document.querySelectorAll(".promo-cell,.promo-extra").forEach(function(el){el.addEventListener("click",function(){window.open("https://line.me/R/oaMessage/@jfd3341c/?"+encodeURIComponent("活動"),"_blank")})});
-}).catch(()=>{})</script><script>fetch("/api/settings").then(r=>r.json()).then(d=>{if(d.accepting===false){document.querySelectorAll(".line-book").forEach(a=>{a.textContent=a.textContent.replace(/LINE 預約|官方 LINE 預約/g,"暫停接客");a.removeAttribute("href");a.style.opacity=".55";a.style.pointerEvents="none";a.setAttribute("aria-disabled","true")})}}).catch(()=>{})</script>
+}).catch(()=>{})</script><script>window.__guomuPaused=false;window.__applyPaused=function(){if(!window.__guomuPaused)return;document.querySelectorAll(".line-book").forEach(a=>{if(a.dataset.paused)return;a.dataset.paused="1";a.textContent=a.textContent.replace(/LINE 預約|官方 LINE 預約/g,"暫停接客");a.removeAttribute("href");a.style.opacity=".55";a.style.pointerEvents="none";a.setAttribute("aria-disabled","true")})};
+fetch("/api/settings").then(r=>r.json()).then(d=>{if(d.accepting===false){window.__guomuPaused=true;window.__applyPaused()}}).catch(()=>{});
+new MutationObserver(()=>window.__applyPaused()).observe(document.body,{childList:true,subtree:true})</script>
 </body>
 </html>

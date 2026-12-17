@@ -1,152 +1,426 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>預約管理｜果沐美學</title>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>預約管理｜果沐美學</title>
 <link rel="manifest" href="/admin-manifest.json"><meta name="theme-color" content="#f7f3ee">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="預約管理"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><link rel="icon" type="image/png" href="/icons/icon-192.png">
 <style>
-:root{--pearl:#f7f3ee;--head:#ede6da;--gold:#b08d57;--rose:#c48b8b;--ink:#3a332c;--sub:#8a7d6b;--line:#e3d9c8;--card:#fffdfa}
-*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#fbf8f3,var(--pearl) 55%,#efe7da);color:var(--ink);font-family:"Noto Serif TC","Songti TC",serif}
-.wrap{max-width:1080px;margin:auto;padding:22px 16px 60px}header{display:flex;justify-content:space-between;align-items:end;gap:16px;border-bottom:1px solid var(--gold);padding-bottom:16px}
-.en{letter-spacing:.32em;color:var(--gold);font-size:11px}h1{margin:4px 0;font-size:clamp(28px,5vw,44px);font-weight:600}h2{margin:28px 0 12px;font-size:22px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 12px 34px rgba(122,96,58,.08)}
-button,.btn{background:var(--gold);color:#fff;border:0;border-radius:999px;padding:11px 18px;font:inherit;cursor:pointer}button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}button:disabled{opacity:.5}
-input,select,textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grow{flex:1}.muted{color:var(--sub);font-size:14px}.tag{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px}
-.switch{font-size:18px;padding:14px 22px}.on{background:#7d927f}.off{background:var(--rose)}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-.badge{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 7px;border-radius:999px;background:var(--rose);color:#fff;font-size:14px;vertical-align:middle}
-#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,140%);z-index:99;width:min(92vw,430px);background:#3a332c;color:#f7f3ee;border:1px solid var(--gold);border-radius:16px;padding:16px 18px;box-shadow:0 18px 44px rgba(58,51,44,.35);transition:transform .35s cubic-bezier(.32,.72,0,1);cursor:pointer}
+:root{--pearl:#f7f3ee;--head:#ede6da;--gold:#a9854f;--gold2:#c9a86a;--rose:#b97a7a;--ink:#37302a;--sub:#8a7d6b;--line:#e5dac6;--card:#fffdfa;--ok:#71876f;--nav-h:64px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth}
+body{margin:0;background:linear-gradient(165deg,#fbf8f2,var(--pearl) 45%,#efe7d8);color:var(--ink);font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;font-size:15px;line-height:1.45}
+.serif,h1,h2{font-family:"Noto Serif TC","Songti TC",serif}
+button{font:inherit;cursor:pointer;transition:transform .12s ease,background .15s ease,opacity .15s ease}
+button:active{transform:scale(.97)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--gold2);outline-offset:1px}
+/* 頂欄 */
+.topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:10px;padding:10px 14px calc(10px);background:rgba(247,243,238,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.mark{width:34px;height:34px;flex:none;border-radius:10px;background:linear-gradient(150deg,#45403a,#2c2823);color:#e8cf9f;border:1px solid var(--gold2);display:grid;place-items:center;font-family:"Noto Serif TC",serif;font-size:18px}
+.topbar h1{font-size:19px;margin:0;font-weight:600;letter-spacing:.06em}
+.topbar .en{font-size:9px;letter-spacing:.34em;color:var(--gold)}
+.topbar .sp{flex:1}
+.pill{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13px;display:inline-flex;align-items:center;gap:6px}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.pill.off .dot{background:var(--rose)}
+.iconbtn{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;font-size:16px;color:var(--ink)}
+.badge{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--rose);color:#fff;font-size:12px;vertical-align:middle}
+/* 版面 */
+.wrap{max-width:880px;margin:auto;padding:14px 14px calc(var(--nav-h) + 28px + env(safe-area-inset-bottom))}
+.page{display:none}
+.page.on{display:block;animation:pagein .18s ease}
+@keyframes pagein{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.page.on{animation:none}button{transition:none}}
+h2{font-size:19px;margin:4px 0 10px;font-weight:600;letter-spacing:.04em}
+h2 .sub{font-family:inherit;font-size:12.5px;color:var(--sub);font-weight:400;margin-left:8px;letter-spacing:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;box-shadow:0 6px 20px rgba(122,96,58,.06)}
+.btn{background:linear-gradient(150deg,var(--gold2),var(--gold));color:#fff;border:0;border-radius:999px;padding:11px 20px;min-height:44px;font-weight:600;letter-spacing:.04em}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:400}
+.btn:disabled{opacity:.5}
+.smallbtn{background:transparent;border:1px solid var(--line);border-radius:999px;padding:7px 14px;min-height:36px;font-size:13.5px;color:var(--ink)}
+.smallbtn.danger{color:var(--rose);border-color:#e8cfcf}
+input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-size:15px;min-height:44px}
+textarea{min-height:0}
+label{font-size:12.5px;color:var(--sub);display:block}
+label input,label select,label textarea{margin-top:4px;color:var(--ink)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid .full{grid-column:1/-1}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.muted{color:var(--sub);font-size:13.5px}
+.summary{font-size:13px;color:var(--sub);margin:6px 2px}
+.tag{border:1px solid var(--line);border-radius:999px;padding:2px 9px;font-size:12px;color:var(--sub);white-space:nowrap}
+.tag.rose{color:var(--rose);border-color:#e8cfcf}
+.tag.ok{color:var(--ok);border-color:#ccd8cb}
+.addbar{display:flex;gap:8px;margin:10px 0}
+.addbar .btn{flex:1}
+.formcard[hidden]{display:none}
+/* 總覽條：橫向四格，不佔高 */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stat{background:linear-gradient(155deg,#fff,#f4eee2);border:1px solid var(--line);border-radius:12px;padding:10px 4px 8px;text-align:center;min-width:0}
+.stat b{display:block;font-size:19px;color:var(--gold);line-height:1.15;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat span{font-size:11.5px;color:var(--sub);white-space:nowrap}
+/* 日期條 */
+.datestrip{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.datestrip::-webkit-scrollbar{display:none}
+.dchip{flex:none;min-width:58px;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:var(--card);text-align:center;color:var(--ink)}
+.dchip b{display:block;font-size:14.5px;line-height:1.2}
+.dchip span{font-size:11px;color:var(--sub)}
+.dchip .n{display:inline-block;margin-top:2px;min-width:18px;padding:0 5px;border-radius:999px;background:var(--head);color:var(--gold);font-size:11px;font-weight:700}
+.dchip.on{background:linear-gradient(150deg,#d8bc82,var(--gold2));border-color:var(--gold);color:#2c2823;box-shadow:0 4px 14px rgba(169,133,79,.35)}
+.dchip.on b{color:#2c2823}.dchip.on span{color:#5d4c2e}.dchip.on .n{background:#2c2823;color:#e8cf9f}
+.search{margin:4px 0 2px}
+/* 訂單列 */
+.datehead{display:flex;align-items:baseline;gap:8px;margin:16px 2px 8px}
+.datehead b{font-family:"Noto Serif TC",serif;font-size:16.5px}
+.datehead span{font-size:12.5px;color:var(--sub)}
+.datehead::after{content:"";flex:1;border-top:1px solid var(--line)}
+.order{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:8px 0;box-shadow:0 4px 16px rgba(122,96,58,.05)}
+.order .main{display:flex;align-items:center;gap:12px}
+.order .time{flex:none;text-align:center;min-width:52px}
+.order .time b{display:block;font-size:19px;line-height:1.1;font-weight:700}
+.order .time span{font-size:11px;color:var(--sub)}
+.order .who{min-width:0;flex:1}
+.order .who b{font-size:15.5px}
+.order .who .it{color:var(--sub);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.order .amt{flex:none;text-align:right;font-weight:700;color:var(--gold);font-size:15.5px;white-space:nowrap}
+.order .meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.order .meta a{color:var(--gold);text-decoration:none;font-size:13px}
+.order .acts{display:flex;gap:8px;margin-top:10px;align-items:center}
+.order .acts select{width:auto;flex:1;min-height:40px;padding:8px 10px;border-radius:999px}
+.detail{display:grid;grid-template-columns:1fr 1fr;gap:7px 16px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:13.5px}
+.detail[hidden]{display:none}
+.detail div{display:flex;gap:8px;min-width:0}
+.detail div span{flex:none;color:var(--sub);font-size:12px;padding-top:2px;min-width:52px}
+.detail div em{font-style:normal;word-break:break-all}
+.detail .full{grid-column:1/-1}
+.detail a{color:var(--gold)}
+.empty{background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--sub);margin:10px 0}
+/* 項目/活動/客人列 */
+.cathead{font-family:"Noto Serif TC",serif;font-size:15.5px;margin:16px 2px 6px;display:flex;align-items:baseline;gap:8px}
+.cathead span{font-size:12px;color:var(--sub);font-family:inherit}
+.cathead::after{content:"";flex:1;border-top:1px solid var(--line)}
+.listrow{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 14px;margin:7px 0}
+.listrow.dim{opacity:.55}
+.listrow .main{display:flex;align-items:center;gap:10px}
+.listrow .who{flex:1;min-width:0}
+.listrow .who b{font-size:15px}
+.listrow .who .it{color:var(--sub);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.listrow .amt{flex:none;font-weight:700;color:var(--gold);white-space:nowrap}
+.listrow .acts{display:flex;gap:8px;margin-top:9px}
+.listrow .acts .smallbtn{flex:1}
+/* 時段/設定 */
+.switch{font-size:17px;padding:14px 22px;min-height:52px;width:100%;border-radius:14px}
+.switch.on{background:linear-gradient(150deg,#87997f,var(--ok));color:#fff;border:0;font-weight:700}
+.switch.off{background:linear-gradient(150deg,#c48b8b,var(--rose));color:#fff;border:0;font-weight:700}
+.wdchips{display:flex;gap:7px;flex-wrap:wrap;margin-top:5px}
+.wdchip{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:14.5px;color:var(--ink)}
+.wdchip.on{background:linear-gradient(150deg,#d8bc82,var(--gold2));color:#2c2823;border-color:var(--gold);font-weight:700;box-shadow:0 3px 10px rgba(169,133,79,.35)}
+details.help{margin-top:10px;font-size:13.5px;color:var(--sub)}
+details.help summary{cursor:pointer;color:var(--gold);padding:6px 0}
+/* 底部導覽 */
+.bottomnav{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;background:rgba(255,253,250,.94);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.bottomnav button{flex:1;background:none;border:0;padding:8px 0 7px;min-height:var(--nav-h);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--sub);font-size:11.5px;position:relative}
+.bottomnav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.bottomnav button.on{color:#8a6a35;font-weight:700}
+.bottomnav button.on::before{content:"";position:absolute;top:-1px;left:26%;right:26%;height:2px;border-radius:2px;background:var(--gold)}
+.bottomnav .nbadge{position:absolute;top:5px;left:calc(50% + 6px);min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:var(--rose);color:#fff;font-size:10.5px;display:grid;place-items:center}
+#toast{position:fixed;left:50%;bottom:calc(var(--nav-h) + 18px + env(safe-area-inset-bottom));transform:translate(-50%,160%);z-index:99;width:min(92vw,430px);background:#37302a;color:#f7f3ee;border:1px solid var(--gold2);border-radius:16px;padding:15px 18px;box-shadow:0 18px 44px rgba(58,51,44,.35);transition:transform .35s cubic-bezier(.32,.72,0,1);cursor:pointer}
 #toast.show{transform:translate(-50%,0)}#toast b{color:#e8cf9f}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.stat{background:linear-gradient(150deg,#fff,#f3eee5);border:1px solid var(--line);border-radius:16px;padding:16px 12px;text-align:center}.stat b{display:block;font-size:28px;color:var(--gold);line-height:1.1}.stat span{font-size:13px;color:var(--sub)}
-.detail{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 16px;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line);font-size:14px}.detail div span{display:block;color:var(--sub);font-size:12px;letter-spacing:.08em}.detail a{color:var(--gold)}
-.filters button{padding:8px 14px}.filters button.active{background:var(--ink)}#orderSearch{max-width:280px}
-.cust{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.cust .card{margin:0}.summary{font-size:14px;color:var(--sub)}
-@media(max-width:640px){.stats{grid-template-columns:repeat(2,1fr)}.detail{grid-template-columns:1fr 1fr}header{align-items:start}h1{font-size:32px}}
-@media(max-width:640px){table,thead,tbody,tr,td{display:block}thead{display:none}td{border:0;padding:4px 0}tr{border-bottom:1px solid var(--line);padding:10px 0}}
-</style></head><body><div class="wrap">
-<header><div><div class="en">GUOMU BEAUTY · ADMIN</div><h1>預約管理 <span id="unreadBadge" class="badge" hidden>0</span></h1><div class="muted">預約、接客、項目價格以後台為主，同步官網與官方 LINE 小卡。</div></div><a class="btn ghost" href="/" style="text-decoration:none;color:var(--ink)">回官網</a></header>
-<section id="login" class="card"><h2 id="loginTitle">後台登入</h2><div class="row"><input id="pw" type="password" class="grow" placeholder="輸入後台密碼" autocomplete="current-password"><button id="loginBtn">登入</button></div><p id="loginMsg" class="muted"></p></section>
+#login{max-width:430px;margin:8vh auto 0}
+@media(min-width:900px){
+ .wrap{padding-bottom:60px}
+ .bottomnav{left:0;right:auto;top:0;bottom:0;width:196px;flex-direction:column;justify-content:flex-start;padding:84px 14px 20px;border-top:0;border-right:1px solid var(--line)}
+ .bottomnav button{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;font-size:15px;padding:13px 16px;border-radius:12px;min-height:0}
+ .bottomnav button.on{background:var(--head)}
+ .bottomnav button.on::before{display:none}
+ .bottomnav .nbadge{position:static;margin-left:auto}
+ body{padding-left:196px}
+ .grid{grid-template-columns:repeat(3,1fr)}
+}
+</style></head><body>
+<header class="topbar"><div class="mark">沐</div>
+<div><div class="en">GUOMU BEAUTY</div><h1>預約管理 <span id="unreadBadge" class="badge" hidden>0</span></h1></div>
+<div class="sp"></div>
+<button class="pill" id="acceptPill" hidden><span class="dot"></span><span id="acceptPillTx">接客中</span></button>
+<button class="iconbtn" id="refresh" title="重新整理" aria-label="重新整理">↻</button></header>
+
+<div class="wrap">
+<section id="login" class="card"><h2 id="loginTitle">後台登入</h2>
+<div class="row"><input id="pw" type="password" class="grow" placeholder="輸入後台密碼" autocomplete="current-password"><button class="btn" id="loginBtn">登入</button></div>
+<p id="loginMsg" class="muted"></p></section>
+
 <main id="app" hidden>
-<section class="card"><div class="row"><div class="grow"><h2 style="margin:0">接客開關</h2><p class="muted" id="acceptText">載入中…</p></div><button id="acceptBtn" class="switch">—</button><button class="ghost" id="refresh">重新整理</button></div></section>
-<section class="card"><div class="row"><div class="grow"><h2 style="margin:0">新訂單通知</h2><p class="muted" id="notifyText">開啟後，客人從官方 LINE 預約進來，後台馬上跳通知。</p></div>
-<button id="notifyBtn">開啟通知</button><button class="ghost" id="soundBtn">聲音：開</button><button class="ghost" id="installBtn" hidden>加入主畫面</button></div>
-<p class="muted">加入主畫面變 APP「預約管理」：iPhone 用 Safari 開後台 → 分享 → 加入主畫面；Android 用 Chrome 開後台 → 選單 → 加入主畫面／安裝應用程式。iPhone 通知要先加入主畫面，再從主畫面圖示打開後台按「開啟通知」才會跳；後台關閉時不會即時跳，重新打開會顯示未讀新訂單。</p></section>
-<section><h2>今日總覽</h2><div id="dashboard" class="stats"></div><p class="summary" id="dashNote"></p></section>
-<section><h2>預約訂單管理</h2><div class="row filters" style="margin-bottom:10px">
-<button class="ghost" data-filter="today">今日</button><button class="ghost active" data-filter="future">未來預約</button><button class="ghost" data-filter="pending">待確認</button><button class="ghost" data-filter="all">全部（含過去）</button>
-<input id="orderSearch" placeholder="搜尋客人／電話／項目"></div><div class="card"><div class="grid">
-<input id="oCustomer" placeholder="客人稱呼"><input id="oItem" placeholder="項目"><input id="oDate" type="date"><input id="oTime" type="time" step="1800"><input id="oAmount" type="number" min="0" placeholder="金額"><input id="oPhone" placeholder="電話"><input id="oNote" placeholder="備註">
-<select id="oStatus"><option>待確認</option><option>已預約</option><option>已完成</option><option>取消</option></select></div>
-<div class="row" style="margin-top:10px"><button id="saveOrder">新增訂單</button><button class="ghost" id="clearOrder">清空</button><span class="muted">刪除後時段釋放，LINE 與官網同步可再約</span></div></div><div id="orders"></div></section>
-<section><h2>可預約時段</h2><div class="card"><div class="grid">
-<label>最早可約<input id="bOpen" type="time" step="1800"></label><label>最晚可約<input id="bClose" type="time" step="1800"></label>
-<label>時段間隔<select id="bStep"><option value="30">30 分鐘</option><option value="60">60 分鐘</option><option value="15">15 分鐘</option></select></label>
-<label>每週休息<select id="bWeeklyOff" multiple size="4"><option value="0">週日</option><option value="1">週一</option><option value="2">週二</option><option value="3">週三</option><option value="4">週四</option><option value="5">週五</option><option value="6">週六</option></select></label></div>
-<label>休息日／封鎖整天（每行一個日期）<textarea id="bClosed" rows="3" placeholder="2026-12-25"></textarea></label>
-<label>封鎖特定時段（每行：日期 時間）<textarea id="bBlocked" rows="3" placeholder="2026-12-25 14:00"></textarea></label>
-<p class="summary" id="bookingSummary"></p><div class="row" style="margin-top:10px"><button id="saveBooking">儲存時段設定</button><span class="muted">超出範圍、休息日、封鎖時段，LINE 卡片不顯示不可約</span></div></div></section>
-<section><h2>活動管理</h2><div class="card"><div class="grid">
-<input id="pTitle" placeholder="活動標題"><input id="pBig" placeholder="大字價格／折扣"><input id="pStart" type="date"><input id="pEnd" type="date"><input id="pImage" placeholder="圖片文字／關鍵字"><input id="pSort" type="number" placeholder="排序"></div>
-<textarea id="pContent" rows="3" placeholder="活動內容" style="margin-top:10px"></textarea>
-<div class="row" style="margin-top:10px"><button id="savePromo">新增活動</button><button class="ghost" id="clearPromo">清空</button><span class="muted">後台打活動，官網活動頁與 LINE 活動卡同步顯示</span></div></div><p class="summary" id="promoSummary"></p><div id="promos"></div></section>
-<section><h2>項目與價格</h2><div class="card"><div class="grid">
-<input id="iCat" placeholder="分類"><input id="iCode" placeholder="代號（可空）"><input id="iName" placeholder="項目名稱"><input id="iPrice" type="number" min="0" placeholder="價格（空＝店家確認）"><input id="iDesc" placeholder="介紹"><input id="iSort" type="number" placeholder="排序">
-</div><div class="row" style="margin-top:10px"><button id="saveItem">新增項目</button><button class="ghost" id="clearItem">清空</button><span class="muted">改完官網與 LINE 價目卡即時同步</span></div></div><p class="summary" id="itemSummary"></p><div id="items"></div></section>
-<section><h2>更改後台密碼</h2><div class="card"><div class="grid"><input id="oldPw" type="password" placeholder="舊密碼" autocomplete="current-password"><input id="newPw" type="password" placeholder="新密碼（至少 6 字）" autocomplete="new-password"><input id="newPw2" type="password" placeholder="再輸入一次新密碼" autocomplete="new-password"></div><div class="row" style="margin-top:10px"><button id="changePw">更改密碼</button><span class="muted">改完會登出，用新密碼重新登入</span></div></div></section>
-<section><h2>客人檔案</h2><p class="summary" id="custSummary"></p><div id="customers" class="cust"></div></section>
-</main></div><div id="toast" role="alert"></div>
+
+<!-- 預約 -->
+<section class="page" id="page-orders">
+<div class="stats" id="dashboard"></div>
+<p class="summary" id="dashNote"></p>
+<div class="datestrip" id="dateStrip"></div>
+<input id="orderSearch" class="search" placeholder="搜尋客人／電話／項目">
+<div class="addbar"><button class="btn ghost" id="toggleOrderForm">＋ 新增訂單</button></div>
+<div class="card formcard" id="orderForm" hidden><div class="grid">
+<label>客人稱呼<input id="oCustomer" placeholder="客人稱呼"></label>
+<label>項目<input id="oItem" placeholder="項目"></label>
+<label>日期<input id="oDate" type="date"></label>
+<label>時間<input id="oTime" type="time" step="1800"></label>
+<label>金額<input id="oAmount" type="number" min="0" placeholder="金額"></label>
+<label>電話<input id="oPhone" placeholder="電話"></label>
+<label class="full">備註<input id="oNote" placeholder="備註"></label>
+<label class="full">狀態<select id="oStatus"><option>待確認</option><option>已預約</option><option>已完成</option><option>取消</option></select></label></div>
+<div class="row" style="margin-top:12px"><button class="btn grow" id="saveOrder">新增訂單</button><button class="btn ghost" id="clearOrder">清空</button></div>
+<p class="muted" style="margin:8px 0 0">刪除後時段釋放，LINE 與官網同步可再約</p></div>
+<div id="orders"></div>
+</section>
+
+<!-- 項目價格 -->
+<section class="page" id="page-items">
+<h2>項目與價格<span class="sub">改完官網與 LINE 價目卡即時同步</span></h2>
+<p class="summary" id="itemSummary"></p>
+<div class="addbar"><button class="btn ghost" id="toggleItemForm">＋ 新增項目</button></div>
+<div class="card formcard" id="itemForm" hidden><div class="grid">
+<label>分類<input id="iCat" placeholder="分類"></label>
+<label>代號（可空）<input id="iCode" placeholder="代號"></label>
+<label class="full">項目名稱<input id="iName" placeholder="項目名稱"></label>
+<label>價格（空＝店家確認）<input id="iPrice" type="number" min="0" placeholder="價格"></label>
+<label>排序<input id="iSort" type="number" placeholder="排序"></label>
+<label class="full">介紹<input id="iDesc" placeholder="介紹"></label></div>
+<div class="row" style="margin-top:12px"><button class="btn grow" id="saveItem">新增項目</button><button class="btn ghost" id="clearItem">清空</button></div></div>
+<div id="items"></div>
+</section>
+
+<!-- 活動 -->
+<section class="page" id="page-promos">
+<h2>活動管理<span class="sub">後台打活動，官網與 LINE 同步</span></h2>
+<p class="summary" id="promoSummary"></p>
+<div class="addbar"><button class="btn ghost" id="togglePromoForm">＋ 新增活動</button></div>
+<div class="card formcard" id="promoForm" hidden><div class="grid">
+<label class="full">活動標題<input id="pTitle" placeholder="活動標題"></label>
+<label>大字價格／折扣<input id="pBig" placeholder="例：85 折"></label>
+<label>排序<input id="pSort" type="number" placeholder="排序"></label>
+<label>開始日期<input id="pStart" type="date"></label>
+<label>結束日期<input id="pEnd" type="date"></label>
+<label class="full">圖片文字／關鍵字<input id="pImage" placeholder="圖片文字"></label>
+<label class="full">活動內容<textarea id="pContent" rows="3" placeholder="活動內容"></textarea></label></div>
+<div class="row" style="margin-top:12px"><button class="btn grow" id="savePromo">新增活動</button><button class="btn ghost" id="clearPromo">清空</button></div></div>
+<div id="promos"></div>
+</section>
+
+<!-- 時段 -->
+<section class="page" id="page-slots">
+<h2>接客與可預約時段</h2>
+<div class="card"><button id="acceptBtn" class="switch">—</button>
+<p class="muted" id="acceptText" style="margin:10px 0 0">載入中…</p></div>
+<div class="card"><div class="grid">
+<label>最早可約<input id="bOpen" type="time" step="1800"></label>
+<label>最晚可約<input id="bClose" type="time" step="1800"></label>
+<label class="full">時段間隔<select id="bStep"><option value="30">30 分鐘</option><option value="60">60 分鐘</option><option value="15">15 分鐘</option></select></label>
+<div class="full"><label>每週休息（點選）</label><div class="wdchips" id="bWeekly"></div></div>
+<label class="full">休息日／封鎖整天（每行一個日期）<textarea id="bClosed" rows="3" placeholder="2026-12-25"></textarea></label>
+<label class="full">封鎖特定時段（每行：日期 時間）<textarea id="bBlocked" rows="3" placeholder="2026-12-25 14:00"></textarea></label></div>
+<p class="summary" id="bookingSummary"></p>
+<button class="btn" id="saveBooking" style="width:100%">儲存時段設定</button>
+<p class="muted" style="margin:8px 0 0">超出範圍、休息日、封鎖時段，LINE 卡片不顯示不可約</p></div>
+</section>
+
+<!-- 客人 -->
+<section class="page" id="page-customers">
+<h2>客人檔案</h2>
+<p class="summary" id="custSummary"></p>
+<input id="custSearch" class="search" placeholder="搜尋客人／電話">
+<div id="customers"></div>
+</section>
+
+<!-- 設定 -->
+<section class="page" id="page-settings">
+<h2>設定</h2>
+<div class="card"><h2 style="font-size:16.5px">新訂單通知</h2>
+<p class="muted" id="notifyText">開啟後，客人從官方 LINE 預約進來，後台馬上跳通知。</p>
+<div class="row"><button class="btn" id="notifyBtn">開啟通知</button><button class="btn ghost" id="soundBtn">聲音：開</button><button class="btn ghost" id="installBtn" hidden>加入主畫面</button></div>
+<details class="help"><summary>加入主畫面變 APP「預約管理」</summary>
+<p>iPhone：Safari 開後台 → 分享 → 加入主畫面，再從主畫面圖示打開按「開啟通知」。<br>
+Android：Chrome 開後台 → 選單 → 加入主畫面／安裝應用程式。<br>
+後台關閉時不會即時跳通知，重新打開會顯示未讀新訂單。</p></details></div>
+<div class="card"><h2 style="font-size:16.5px">更改後台密碼</h2><div class="grid">
+<label>舊密碼<input id="oldPw" type="password" placeholder="舊密碼" autocomplete="current-password"></label>
+<label>新密碼（至少 6 字）<input id="newPw" type="password" placeholder="新密碼" autocomplete="new-password"></label>
+<label class="full">再輸入一次新密碼<input id="newPw2" type="password" placeholder="再輸入一次" autocomplete="new-password"></label></div>
+<div class="row" style="margin-top:12px"><button class="btn grow" id="changePw">更改密碼</button></div>
+<p class="muted" style="margin:8px 0 0">改完會登出，用新密碼重新登入</p></div>
+<div class="card"><div class="row"><span class="grow"><b>官方網站</b><br><span class="muted">uc0981878909.com</span></span>
+<a class="btn ghost" href="/" style="text-decoration:none">回官網</a></div>
+<p class="muted" style="margin:10px 0 0">價格、項目、活動、時段、接客狀態以後台為主，改完同步官網與官方 LINE 小卡。</p></div>
+</section>
+
+</main></div>
+
+<nav class="bottomnav" id="bottomNav" hidden>
+<button data-page="orders"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>預約</button>
+<button data-page="items"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>項目價格</button>
+<button data-page="promos"><svg viewBox="0 0 24 24"><path d="M12 3l2.2 4.9L19.5 9l-4 3.6 1.1 5.4L12 15.2 7.4 18 8.5 12.6 4.5 9l5.3-1.1z"/></svg>活動</button>
+<button data-page="slots"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>時段</button>
+<button data-page="customers"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-3.6 4.5-5.4 8-5.4s6.5 1.8 8 5.4"/></svg>客人</button>
+<button data-page="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>設定</button>
+</nav>
+<div id="toast" role="alert"></div>
 <script>
-const $=id=>document.getElementById(id);let token=sessionStorage.getItem("guomu-admin-token")||"",data=null,editId="",editOrderId="",editPromoId="",orderFilter="future";
+const $=id=>document.getElementById(id);
+let token=sessionStorage.getItem("guomu-admin-token")||"",data=null,editId="",editOrderId="",editPromoId="";
+let orderFilter="future",curPage=sessionStorage.getItem("guomu-admin-page")||"orders";
+let weeklySel=new Set(),bookingDirty=false;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtDT=v=>{if(!v)return"—";const d=new Date(v);return isNaN(d)?String(v).replace("T"," ").slice(0,16):d.toLocaleString("zh-TW",{timeZone:"Asia/Taipei",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false})};
 const oDate=o=>o.slot_date||String(o.when||"").slice(0,10),oTime=o=>o.slot_time||String(o.when||"").slice(11,16);
+const todayStr=()=>new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Taipei"});
+const WD=["日","一","二","三","四","五","六"];
+const addDays=(ds,n)=>{const d=new Date(ds+"T12:00:00");d.setDate(d.getDate()+n);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const dLabel=ds=>{const t=todayStr();const d=new Date(ds+"T12:00:00");const base=(d.getMonth()+1)+"/"+d.getDate()+"（"+WD[d.getDay()]+"）";return ds===t?"今天 "+base:ds===addDays(t,1)?"明天 "+base:base};
 async function api(path,opt={}){const r=await fetch(path,{...opt,headers:{"content-type":"application/json",authorization:"Bearer "+token,...(opt.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||r.status);return d}
 async function checkSetup(){const s=await fetch("/api/admin/status").then(r=>r.json());if(!s.configured)$("loginTitle").textContent="首次設定後台密碼（至少 6 字）";return s.configured}
 $("loginBtn").onclick=async()=>{try{const configured=await checkSetup();const d=await fetch(configured?"/api/admin/login":"/api/admin/setup",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({password:$("pw").value})}).then(r=>r.json());if(!d.token)throw new Error(d.error||"登入失敗");token=d.token;sessionStorage.setItem("guomu-admin-token",token);load()}catch(e){$("loginMsg").textContent=e.message}};
-async function load(){try{data=await api("/api/admin/data");$("login").hidden=true;$("app").hidden=false;render()}catch(e){$("login").hidden=false;$("app").hidden=true}}
-function render(){const on=data.accepting!==false;$("acceptBtn").textContent=on?"接客中 · 點我暫停":"暫停接客 · 點我開啟";$("acceptBtn").className="switch "+(on?"on":"off");$("acceptText").textContent=on?"客人可在官方 LINE 預約。":"LINE 預約卡顯示暫停接客，官網預約鈕同步暫停，不可訂。";
-const today=new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Taipei"});
-const allOrders=data.orders||[];
+$("pw").addEventListener("keydown",e=>{if(e.key==="Enter")$("loginBtn").click()});
+async function load(){try{data=await api("/api/admin/data");$("login").hidden=true;$("app").hidden=false;$("bottomNav").hidden=false;$("acceptPill").hidden=false;showPage(curPage,false);render()}catch(e){$("login").hidden=false;$("app").hidden=true;$("bottomNav").hidden=true;$("acceptPill").hidden=true}}
+/* 分頁切換：頁面都在 DOM 裡，只切顯示，不重抓資料、不閃 */
+function showPage(p,scroll=true){curPage=p;sessionStorage.setItem("guomu-admin-page",p);
+ document.querySelectorAll(".page").forEach(s=>s.classList.toggle("on",s.id==="page-"+p));
+ document.querySelectorAll("#bottomNav button").forEach(b=>b.classList.toggle("on",b.dataset.page===p));
+ if(scroll)window.scrollTo({top:0,behavior:"instant"});}
+document.querySelectorAll("#bottomNav button").forEach(b=>b.onclick=()=>showPage(b.dataset.page));
+$("acceptPill").onclick=()=>showPage("slots");
+function toggleForm(id,btn){const f=$(id);f.hidden=!f.hidden;if(!f.hidden)f.scrollIntoView({behavior:"smooth",block:"nearest"});return f}
+$("toggleOrderForm").onclick=()=>toggleForm("orderForm");
+$("toggleItemForm").onclick=()=>toggleForm("itemForm");
+$("togglePromoForm").onclick=()=>toggleForm("promoForm");
+["bOpen","bClose","bStep","bClosed","bBlocked"].forEach(id=>$(id).addEventListener("input",()=>bookingDirty=true));
+function render(){const sy=window.scrollY;
+const on=data.accepting!==false;
+$("acceptBtn").textContent=on?"接客中 · 點我暫停":"暫停接客 · 點我開啟";$("acceptBtn").className="switch "+(on?"on":"off");
+$("acceptText").textContent=on?"客人可在官方 LINE 預約。":"LINE 預約卡顯示暫停接客，官網預約鈕同步暫停，不可訂。";
+$("acceptPill").classList.toggle("off",!on);$("acceptPillTx").textContent=on?"接客中":"暫停接客";
+const today=todayStr(),allOrders=data.orders||[];
 const todayOrders=allOrders.filter(o=>oDate(o)===today&&o.status!=="取消");
 const pending=allOrders.filter(o=>o.status==="待確認"&&oDate(o)>=today);
 const todayRevenue=todayOrders.filter(o=>["已預約","已完成"].includes(o.status)).reduce((a,o)=>a+Number(o.amount||0),0);
-const todayPendingAmt=todayOrders.filter(o=>o.status==="待確認").reduce((a,o)=>a+Number(o.amount||0),0);
-$("dashboard").innerHTML=[[todayOrders.length,"今日預約"],[pending.length,"待確認（未來）"],["NT$"+todayRevenue.toLocaleString(),"今日營收預估"],[on?"接客中":"暫停接客","接客狀態"]].map(x=>`<div class="stat"><b>${x[0]}</b><span>${x[1]}</span></div>`).join("");
-$("dashNote").textContent=`今日已完成 ${todayOrders.filter(o=>o.status==="已完成").length} 筆 · 已預約 ${todayOrders.filter(o=>o.status==="已預約").length} 筆 · 待確認金額 NT$${todayPendingAmt.toLocaleString()} · 未來預約共 ${allOrders.filter(o=>oDate(o)>=today&&o.status!=="取消").length} 筆`;
-let orders=allOrders.filter(o=>orderFilter==="all"?true:orderFilter==="today"?oDate(o)===today:orderFilter==="pending"?o.status==="待確認":oDate(o)>=today);
+$("dashboard").innerHTML=[[todayOrders.length,"今日預約"],[pending.length,"待確認"],["NT$"+todayRevenue.toLocaleString(),"今日營收"],[on?"接客中":"暫停","接客狀態"]].map(x=>`<div class="stat"><b>${x[0]}</b><span>${x[1]}</span></div>`).join("");
+$("dashNote").textContent=`今日已完成 ${todayOrders.filter(o=>o.status==="已完成").length} · 已預約 ${todayOrders.filter(o=>o.status==="已預約").length} · 未來預約共 ${allOrders.filter(o=>oDate(o)>=today&&o.status!=="取消").length} 筆`;
+/* 日期條 */
+const cnt={};allOrders.forEach(o=>{if(o.status!=="取消")cnt[oDate(o)]=(cnt[oDate(o)]||0)+1});
+let strip=`<button class="dchip ${orderFilter==="future"?"on":""}" data-f="future"><b>未來</b><span>全部預約</span></button>
+<button class="dchip ${orderFilter==="pending"?"on":""}" data-f="pending"><b>待確認</b><span class="n">${pending.length}</span></button>`;
+for(let i=0;i<14;i++){const ds=addDays(today,i),d=new Date(ds+"T12:00:00");
+ strip+=`<button class="dchip ${orderFilter===ds?"on":""}" data-f="${ds}"><b>${i===0?"今天":i===1?"明天":(d.getMonth()+1)+"/"+d.getDate()}</b><span>週${WD[d.getDay()]}</span>${cnt[ds]?`<span class="n">${cnt[ds]}</span>`:""}</button>`}
+strip+=`<button class="dchip ${orderFilter==="all"?"on":""}" data-f="all"><b>全部</b><span>含過去</span></button>`;
+$("dateStrip").innerHTML=strip;
+document.querySelectorAll("#dateStrip .dchip").forEach(b=>b.onclick=()=>{orderFilter=b.dataset.f;render()});
+const onChip=document.querySelector("#dateStrip .dchip.on");if(onChip)onChip.scrollIntoView({inline:"center",block:"nearest"});
+/* 訂單：依日期分組 */
+let orders=allOrders.filter(o=>orderFilter==="all"?true:orderFilter==="pending"?o.status==="待確認"&&oDate(o)>=today:orderFilter==="future"?oDate(o)>=today:oDate(o)===orderFilter);
 const q=($("orderSearch").value||"").trim();
 if(q)orders=orders.filter(o=>[o.customer,o.phone,o.item,o.category,o.source].join(" ").includes(q));
 orders=[...orders].sort((a,b)=>(oDate(a)+oTime(a)).localeCompare(oDate(b)+oTime(b)));
-$("orders").innerHTML=orders.length?orders.map(o=>`<div class="card"><div class="row"><b>${esc(oDate(o))} ${esc(oTime(o))}</b><span class="tag">${esc(o.status)}</span><span class="tag">${esc(o.source||"後台新增")}</span><span class="grow"><b>${esc(o.customer)}</b> · ${esc(o.item)} · NT$${Number(o.amount||0).toLocaleString()}</span>
-<button class="ghost" data-oedit="${esc(o.id)}">編輯</button><button class="ghost" data-odel="${esc(o.id)}">刪除</button><select data-order="${esc(o.id)}" style="width:auto">${["待確認","已預約","已完成","取消"].map(st=>`<option ${st===o.status?"selected":""}>${st}</option>`).join("")}</select></div>
-<div class="detail">
-<div><span>客人</span>${esc(o.customer||"—")}</div>
-<div><span>電話</span>${o.phone?`<a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>`:"未留（LINE 預約）"}</div>
-<div><span>項目</span>${esc(o.item||"—")}</div>
-<div><span>分類</span>${esc(o.category||"未分類")}</div>
-<div><span>金額</span>NT$${Number(o.amount||0).toLocaleString()}</div>
-<div><span>預約日期時間</span>${esc(oDate(o))} ${esc(oTime(o))}</div>
-<div><span>狀態</span>${esc(o.status)}</div>
-<div><span>來源</span>${esc(o.source||"後台新增")}</div>
-<div><span>建立時間</span>${esc(fmtDT(o.created_at))}</div>
-<div><span>備註</span>${esc(o.note||"—")}</div>
-</div></div>`).join(""):'<div class="card muted">這個範圍目前沒有預約</div>';
-document.querySelectorAll("[data-order]").forEach(sel=>sel.onchange=async()=>{await api("/api/admin/orders/"+encodeURIComponent(sel.dataset.order),{method:"PUT",body:JSON.stringify({status:sel.value})});load()});
-document.querySelectorAll("[data-oedit]").forEach(b=>b.onclick=()=>{const o=data.orders.find(x=>x.id===b.dataset.oedit);editOrderId=o.id;$("oCustomer").value=o.customer||"";$("oItem").value=o.item||"";$("oDate").value=o.slot_date||String(o.when||"").slice(0,10);$("oTime").value=o.slot_time||String(o.when||"").slice(11,16);$("oAmount").value=o.amount??"";$("oPhone").value=o.phone||"";$("oNote").value=o.note||"";$("oStatus").value=o.status;$("saveOrder").textContent="儲存訂單修改";scrollTo({top:0,behavior:"smooth"})});
+const groups=new Map();orders.forEach(o=>{if(!groups.has(oDate(o)))groups.set(oDate(o),[]);groups.get(oDate(o)).push(o)});
+const stTag=st=>st==="待確認"?'<span class="tag rose">待確認</span>':st==="已預約"?'<span class="tag ok">已預約</span>':`<span class="tag">${esc(st)}</span>`;
+$("orders").innerHTML=orders.length?[...groups.entries()].map(([ds,list])=>
+`<div class="datehead"><b>${esc(dLabel(ds))}</b><span>${list.length} 筆 · NT$${list.filter(o=>o.status!=="取消").reduce((a,o)=>a+Number(o.amount||0),0).toLocaleString()}</span></div>`+
+list.map(o=>`<div class="order"><div class="main">
+<div class="time"><b>${esc(oTime(o))}</b><span>${esc(ds.slice(5).replace("-","/"))}</span></div>
+<div class="who"><b>${esc(o.customer)}</b><div class="it">${esc(o.item)}</div></div>
+<div class="amt">NT$${Number(o.amount||0).toLocaleString()}</div></div>
+<div class="meta">${stTag(o.status)}<span class="tag">${esc(o.source||"後台新增")}</span>${o.category&&o.category!=="未分類"?`<span class="tag">${esc(o.category)}</span>`:""}${o.phone?`<a href="tel:${esc(o.phone)}">☎ ${esc(o.phone)}</a>`:""}</div>
+<div class="acts"><select data-order="${esc(o.id)}" aria-label="訂單狀態">${["待確認","已預約","已完成","取消"].map(st=>`<option ${st===o.status?"selected":""}>${st}</option>`).join("")}</select>
+<button class="smallbtn" data-odetail="${esc(o.id)}">詳情</button>
+<button class="smallbtn" data-oedit="${esc(o.id)}">編輯</button>
+<button class="smallbtn danger" data-odel="${esc(o.id)}">刪除</button></div>
+<div class="detail" id="od-${esc(o.id)}" hidden>
+<div><span>客人</span><em>${esc(o.customer||"—")}</em></div>
+<div><span>電話</span><em>${o.phone?`<a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>`:"未留（LINE 預約）"}</em></div>
+<div><span>項目</span><em>${esc(o.item||"—")}</em></div>
+<div><span>分類</span><em>${esc(o.category||"未分類")}</em></div>
+<div><span>金額</span><em>NT$${Number(o.amount||0).toLocaleString()}</em></div>
+<div><span>日期時間</span><em>${esc(oDate(o))} ${esc(oTime(o))}</em></div>
+<div><span>狀態</span><em>${esc(o.status)}</em></div>
+<div><span>來源</span><em>${esc(o.source||"後台新增")}</em></div>
+<div><span>建立時間</span><em>${esc(fmtDT(o.created_at))}</em></div>
+<div><span>備註</span><em>${esc(o.note||"—")}</em></div>
+</div></div>`).join("")).join(""):'<div class="empty">這個範圍目前沒有預約</div>';
+document.querySelectorAll("[data-order]").forEach(sel=>sel.onchange=async()=>{try{await api("/api/admin/orders/"+encodeURIComponent(sel.dataset.order),{method:"PUT",body:JSON.stringify({status:sel.value})});load()}catch(e){alert(e.message);load()}});
+document.querySelectorAll("[data-odetail]").forEach(b=>b.onclick=()=>{const d=$("od-"+b.dataset.odetail);d.hidden=!d.hidden;b.textContent=d.hidden?"詳情":"收起"});
+document.querySelectorAll("[data-oedit]").forEach(b=>b.onclick=()=>{const o=data.orders.find(x=>x.id===b.dataset.oedit);editOrderId=o.id;$("oCustomer").value=o.customer||"";$("oItem").value=o.item||"";$("oDate").value=oDate(o);$("oTime").value=oTime(o);$("oAmount").value=o.amount??"";$("oPhone").value=o.phone||"";$("oNote").value=o.note||"";$("oStatus").value=o.status;$("saveOrder").textContent="儲存訂單修改";$("orderForm").hidden=false;$("orderForm").scrollIntoView({behavior:"smooth",block:"start"})});
 document.querySelectorAll("[data-odel]").forEach(b=>b.onclick=async()=>{if(confirm("確定刪除這筆訂單？時段會釋放。")){await api("/api/admin/orders/"+encodeURIComponent(b.dataset.odel),{method:"DELETE"});load()}});
-const bk=data.booking||{};$("bOpen").value=bk.open||"11:00";$("bClose").value=bk.close||"20:30";$("bStep").value=String(bk.step||30);
-[...$("bWeeklyOff").options].forEach(op=>op.selected=(bk.weeklyOff||[]).map(String).includes(op.value));
-$("bClosed").value=(bk.closedDates||[]).join("\n");$("bBlocked").value=(bk.blocked||[]).map(x=>x.date+(x.time?" "+x.time:"")).join("\n");
-const week=["日","一","二","三","四","五","六"];
-$("bookingSummary").textContent=`目前設定：每天 ${bk.open||"11:00"}–${bk.close||"20:30"} 可約 · 每 ${bk.step||30} 分鐘一格 · 每週休息 ${(bk.weeklyOff||[]).length?(bk.weeklyOff.map(n=>"週"+week[n]).join("、")):"無"} · 封鎖整天 ${(bk.closedDates||[]).length} 天 · 封鎖時段 ${(bk.blocked||[]).length} 個 · ${on?"接客中":"暫停接客"}`;
+/* 時段設定（使用者編輯中不被輪詢洗掉） */
+const bk=data.booking||{};
+if(!bookingDirty){$("bOpen").value=bk.open||"11:00";$("bClose").value=bk.close||"20:30";$("bStep").value=String(bk.step||30);
+ weeklySel=new Set((bk.weeklyOff||[]).map(Number));
+ $("bClosed").value=(bk.closedDates||[]).join("\n");$("bBlocked").value=(bk.blocked||[]).map(x=>x.date+(x.time?" "+x.time:"")).join("\n");}
+$("bWeekly").innerHTML=WD.map((w,i)=>`<button type="button" class="wdchip ${weeklySel.has(i)?"on":""}" data-wd="${i}" aria-label="週${w}休息">${w}</button>`).join("");
+document.querySelectorAll("#bWeekly .wdchip").forEach(b=>b.onclick=()=>{const i=Number(b.dataset.wd);weeklySel.has(i)?weeklySel.delete(i):weeklySel.add(i);bookingDirty=true;b.classList.toggle("on")});
+$("bookingSummary").textContent=`目前：每天 ${bk.open||"11:00"}–${bk.close||"20:30"} · 每 ${bk.step||30} 分鐘一格 · 每週休息 ${(bk.weeklyOff||[]).length?bk.weeklyOff.map(n=>"週"+WD[n]).join("、"):"無"} · 封鎖整天 ${(bk.closedDates||[]).length} 天 · 封鎖時段 ${(bk.blocked||[]).length} 個 · ${on?"接客中":"暫停接客"}`;
+/* 活動 */
 const activePromos=(data.promos||[]).filter(x=>x.active);
-$("promoSummary").textContent=`活動共 ${(data.promos||[]).length} 個 · 上架中 ${activePromos.length} 個，官網活動頁與 LINE 活動卡同步顯示上架且在期間內的活動。`;
-const activeItems=(data.items||[]).filter(x=>x.active),priced=activeItems.filter(x=>x.price!=null).map(x=>Number(x.price));
-$("itemSummary").textContent=`項目共 ${(data.items||[]).length} 項 · 上架 ${activeItems.length} 項 · 分類 ${[...new Set(activeItems.map(x=>x.cat))].length} 類${priced.length?` · 價格 NT$${Math.min(...priced).toLocaleString()}–NT$${Math.max(...priced).toLocaleString()}`:""} · 未定價 ${activeItems.filter(x=>x.price==null).length} 項（店家確認）`;
-$("promos").innerHTML=(data.promos||[]).map(pr=>`<div class="card"><div class="row"><span class="grow"><b>${esc(pr.title)}</b> <span class="muted">${esc(pr.big||"")} · ${esc(pr.start_date||"")}–${esc(pr.end_date||"")} · ${pr.active?"上架":"停用"}</span><br><span class="muted">${esc(pr.content||"")}</span></span><button class="ghost" data-pedit="${esc(pr.id)}">編輯</button><button class="ghost" data-ptoggle="${esc(pr.id)}">${pr.active?"停用":"上架"}</button><button class="ghost" data-pdel="${esc(pr.id)}">刪除</button></div></div>`).join("")||'<div class="card muted">尚無活動</div>';
-document.querySelectorAll("[data-pedit]").forEach(b=>b.onclick=()=>{const pr=data.promos.find(x=>x.id===b.dataset.pedit);editPromoId=pr.id;$("pTitle").value=pr.title||"";$("pBig").value=pr.big||"";$("pContent").value=pr.content||"";$("pStart").value=pr.start_date||"";$("pEnd").value=pr.end_date||"";$("pImage").value=pr.image_text||"";$("pSort").value=pr.sort??"";$("savePromo").textContent="儲存活動修改"});
+$("promoSummary").textContent=`活動共 ${(data.promos||[]).length} 個 · 上架中 ${activePromos.length} 個（上架且在期間內才顯示）`;
+$("promos").innerHTML=(data.promos||[]).map(pr=>`<div class="listrow ${pr.active?"":"dim"}"><div class="main">
+<div class="who"><b>${esc(pr.title)}</b><div class="it">${esc(pr.content||"")}</div>
+<div class="it">${esc(pr.start_date||"即日起")} – ${esc(pr.end_date||"名額有限")} · ${pr.active?"上架中":"已停用"}</div></div>
+${pr.big?`<div class="amt">${esc(pr.big)}</div>`:""}</div>
+<div class="acts"><button class="smallbtn" data-pedit="${esc(pr.id)}">編輯</button><button class="smallbtn" data-ptoggle="${esc(pr.id)}">${pr.active?"停用":"上架"}</button><button class="smallbtn danger" data-pdel="${esc(pr.id)}">刪除</button></div></div>`).join("")||'<div class="empty">尚無活動</div>';
+document.querySelectorAll("[data-pedit]").forEach(b=>b.onclick=()=>{const pr=data.promos.find(x=>x.id===b.dataset.pedit);editPromoId=pr.id;$("pTitle").value=pr.title||"";$("pBig").value=pr.big||"";$("pContent").value=pr.content||"";$("pStart").value=pr.start_date||"";$("pEnd").value=pr.end_date||"";$("pImage").value=pr.image_text||"";$("pSort").value=pr.sort??"";$("savePromo").textContent="儲存活動修改";$("promoForm").hidden=false;$("promoForm").scrollIntoView({behavior:"smooth",block:"start"})});
 document.querySelectorAll("[data-ptoggle]").forEach(b=>b.onclick=async()=>{const pr=data.promos.find(x=>x.id===b.dataset.ptoggle);await api("/api/admin/promos",{method:"PUT",body:JSON.stringify({...pr,active:!pr.active})});load()});
 document.querySelectorAll("[data-pdel]").forEach(b=>b.onclick=async()=>{if(confirm("確定刪除活動？")){await api("/api/admin/promos/"+encodeURIComponent(b.dataset.pdel),{method:"DELETE"});load()}});
-$("items").innerHTML=(data.items||[]).map(i=>`<div class="card"><div class="row"><span class="grow"><b>${esc(i.code?i.code+" ":"")}${esc(i.name)}</b> <span class="muted">${esc(i.cat)} · ${i.price==null?"店家確認":"NT$"+Number(i.price).toLocaleString()} · ${i.active?"上架":"停用"}</span><br><span class="muted">${esc(i.desc||"")}</span></span>
-<button class="ghost" data-edit="${esc(i.id)}">編輯</button><button class="ghost" data-toggle="${esc(i.id)}">${i.active?"停用":"上架"}</button><button class="ghost" data-del="${esc(i.id)}">刪除</button></div></div>`).join("");
-document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{const i=data.items.find(x=>x.id===b.dataset.edit);editId=i.id;$("iCat").value=i.cat||"";$("iCode").value=i.code||"";$("iName").value=i.name||"";$("iPrice").value=i.price??"";$("iDesc").value=i.desc||"";$("iSort").value=i.sort??"";$("saveItem").textContent="儲存修改";scrollTo({top:$("iName").offsetTop-120,behavior:"smooth"})});
+/* 項目：依分類分組 */
+const activeItems=(data.items||[]).filter(x=>x.active),priced=activeItems.filter(x=>x.price!=null).map(x=>Number(x.price));
+$("itemSummary").textContent=`共 ${(data.items||[]).length} 項 · 上架 ${activeItems.length} 項 · ${[...new Set(activeItems.map(x=>x.cat))].length} 類${priced.length?` · NT$${Math.min(...priced).toLocaleString()}–NT$${Math.max(...priced).toLocaleString()}`:""} · 未定價 ${activeItems.filter(x=>x.price==null).length} 項`;
+const byCat=new Map();(data.items||[]).forEach(i=>{if(!byCat.has(i.cat))byCat.set(i.cat,[]);byCat.get(i.cat).push(i)});
+$("items").innerHTML=[...byCat.entries()].map(([cat,list])=>
+`<div class="cathead">${esc(cat)}<span>${list.filter(i=>i.active).length}/${list.length} 上架</span></div>`+
+list.map(i=>`<div class="listrow ${i.active?"":"dim"}"><div class="main">
+<div class="who"><b>${esc(i.code?i.code+" ":"")}${esc(i.name)}</b>${i.active?"":' <span class="tag">停用</span>'}
+${i.desc?`<div class="it">${esc(i.desc)}</div>`:""}</div>
+<div class="amt">${i.price==null?"店家確認":"NT$"+Number(i.price).toLocaleString()}</div></div>
+<div class="acts"><button class="smallbtn" data-edit="${esc(i.id)}">編輯／調價</button><button class="smallbtn" data-toggle="${esc(i.id)}">${i.active?"停用":"上架"}</button><button class="smallbtn danger" data-del="${esc(i.id)}">刪除</button></div></div>`).join("")).join("")||'<div class="empty">尚無項目</div>';
+document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{const i=data.items.find(x=>x.id===b.dataset.edit);editId=i.id;$("iCat").value=i.cat||"";$("iCode").value=i.code||"";$("iName").value=i.name||"";$("iPrice").value=i.price??"";$("iDesc").value=i.desc||"";$("iSort").value=i.sort??"";$("saveItem").textContent="儲存修改";$("itemForm").hidden=false;$("itemForm").scrollIntoView({behavior:"smooth",block:"start"})});
 document.querySelectorAll("[data-toggle]").forEach(b=>b.onclick=async()=>{const i=data.items.find(x=>x.id===b.dataset.toggle);await api("/api/admin/items",{method:"PUT",body:JSON.stringify({...i,active:!i.active})});load()});
 document.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{if(confirm("確定刪除這個項目？")){await api("/api/admin/items/"+encodeURIComponent(b.dataset.del),{method:"DELETE"});load()}});
+/* 客人 */
 paintBadge();
 const cmap=new Map();
 for(const c of data.customers||[])cmap.set(c.name,{name:c.name,phone:c.phone||"",note:c.note||"",orders:[]});
 for(const o of allOrders){if(!cmap.has(o.customer))cmap.set(o.customer,{name:o.customer,phone:o.phone||"",note:"",orders:[]});const c=cmap.get(o.customer);c.orders.push(o);if(o.phone&&!c.phone)c.phone=o.phone}
-const custList=[...cmap.values()].sort((a,b)=>b.orders.length-a.orders.length);
+let custList=[...cmap.values()].sort((a,b)=>b.orders.length-a.orders.length);
 $("custSummary").textContent=`客人共 ${custList.length} 位 · 有預約紀錄 ${custList.filter(c=>c.orders.length).length} 位`;
+const cq=($("custSearch").value||"").trim();
+if(cq)custList=custList.filter(c=>(c.name+" "+c.phone).includes(cq));
 $("customers").innerHTML=custList.length?custList.map(c=>{const valid=c.orders.filter(o=>o.status!=="取消"),done=c.orders.filter(o=>o.status==="已完成");
-const spent=done.reduce((a,o)=>a+Number(o.amount||0),0),bookedAmt=valid.filter(o=>["待確認","已預約"].includes(o.status)).reduce((a,o)=>a+Number(o.amount||0),0);
-const last=[...valid].sort((a,b)=>(oDate(b)+oTime(b)).localeCompare(oDate(a)+oTime(a)))[0];
+const spent=done.reduce((a,o)=>a+Number(o.amount||0),0);
 const next=valid.filter(o=>oDate(o)>=today).sort((a,b)=>(oDate(a)+oTime(a)).localeCompare(oDate(b)+oTime(b)))[0];
+const last=[...valid].sort((a,b)=>(oDate(b)+oTime(b)).localeCompare(oDate(a)+oTime(a)))[0];
 const did=[...new Set(valid.map(o=>o.item).filter(Boolean))];
-return `<div class="card"><div class="row"><b class="grow">${esc(c.name)}</b><span class="tag">${valid.length} 次預約</span></div>
-<div class="detail">
-<div><span>電話</span>${c.phone?`<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>`:"未留"}</div>
-<div><span>已完成</span>${done.length} 次</div>
-<div><span>累計消費（已完成）</span>NT$${spent.toLocaleString()}</div>
-<div><span>未來預約金額</span>NT$${bookedAmt.toLocaleString()}</div>
-<div><span>最近一筆</span>${last?esc(oDate(last)+" "+oTime(last)):"—"}</div>
-<div><span>下一筆預約</span>${next?esc(oDate(next)+" "+oTime(next)+" "+next.item):"無"}</div>
-<div style="grid-column:1/-1"><span>做過／預約過項目</span>${esc(did.join("、")||"—")}</div>
-${c.note?`<div style="grid-column:1/-1"><span>備註</span>${esc(c.note)}</div>`:""}
-</div></div>`}).join(""):'<div class="card muted">尚無客人資料</div>';}
-document.querySelectorAll("[data-filter]").forEach(b=>b.onclick=()=>{orderFilter=b.dataset.filter;document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));render()});
+return `<div class="listrow"><div class="main"><div class="who"><b>${esc(c.name)}</b>
+<div class="it">${c.phone?esc(c.phone):"未留電話"} · 已完成 ${done.length} 次 · 累計 NT$${spent.toLocaleString()}</div></div>
+<span class="tag">${valid.length} 次預約</span></div>
+<div class="detail" style="border-top:0;margin-top:6px;padding-top:0">
+<div><span>下一筆</span><em>${next?esc(dLabel(oDate(next))+" "+oTime(next)):"無"}</em></div>
+<div><span>最近一筆</span><em>${last?esc(dLabel(oDate(last))+" "+oTime(last)):"—"}</em></div>
+<div class="full"><span>做過項目</span><em>${esc(did.join("、")||"—")}</em></div>
+${c.note?`<div class="full"><span>備註</span><em>${esc(c.note)}</em></div>`:""}
+</div></div>`}).join(""):'<div class="empty">尚無客人資料</div>';
+if(window.scrollY!==sy)window.scrollTo({top:sy,behavior:"instant"});
+}
 $("orderSearch").oninput=()=>render();
+$("custSearch").oninput=()=>render();
 $("clearOrder").onclick=()=>{editOrderId="";["oCustomer","oItem","oDate","oTime","oAmount","oPhone","oNote"].forEach(id=>$(id).value="");$("saveOrder").textContent="新增訂單"};
-$("saveOrder").onclick=async()=>{try{await api("/api/admin/orders",{method:editOrderId?"PUT":"POST",body:JSON.stringify({id:editOrderId,customer:$("oCustomer").value,item:$("oItem").value,slot_date:$("oDate").value,slot_time:$("oTime").value,amount:Number($("oAmount").value)||0,phone:$("oPhone").value,note:$("oNote").value,status:$("oStatus").value})});$("clearOrder").click();load()}catch(e){alert(e.message)}};
-$("saveBooking").onclick=async()=>{try{await api("/api/admin/settings",{method:"PUT",body:JSON.stringify({booking:{open:$("bOpen").value,close:$("bClose").value,step:Number($("bStep").value),weeklyOff:[...$("bWeeklyOff").selectedOptions].map(o=>Number(o.value)),closedDates:$("bClosed").value.split(/\s+/).filter(Boolean),blocked:$("bBlocked").value.split("\n").map(x=>x.trim()).filter(Boolean).map(x=>{const[a,b]=x.split(/\s+/);return{date:a,time:b||""}})}})});alert("時段設定已儲存，LINE 與官網同步");load()}catch(e){alert(e.message)}};
+$("saveOrder").onclick=async()=>{try{await api("/api/admin/orders",{method:editOrderId?"PUT":"POST",body:JSON.stringify({id:editOrderId,customer:$("oCustomer").value,item:$("oItem").value,slot_date:$("oDate").value,slot_time:$("oTime").value,amount:Number($("oAmount").value)||0,phone:$("oPhone").value,note:$("oNote").value,status:$("oStatus").value})});$("clearOrder").click();$("orderForm").hidden=true;load()}catch(e){alert(e.message)}};
+$("saveBooking").onclick=async()=>{try{await api("/api/admin/settings",{method:"PUT",body:JSON.stringify({booking:{open:$("bOpen").value,close:$("bClose").value,step:Number($("bStep").value),weeklyOff:[...weeklySel],closedDates:$("bClosed").value.split(/\s+/).filter(Boolean),blocked:$("bBlocked").value.split("\n").map(x=>x.trim()).filter(Boolean).map(x=>{const[a,b]=x.split(/\s+/);return{date:a,time:b||""}})}})});bookingDirty=false;alert("時段設定已儲存，LINE 與官網同步");load()}catch(e){alert(e.message)}};
 $("clearPromo").onclick=()=>{editPromoId="";["pTitle","pBig","pContent","pStart","pEnd","pImage","pSort"].forEach(id=>$(id).value="");$("savePromo").textContent="新增活動"};
-$("savePromo").onclick=async()=>{try{await api("/api/admin/promos",{method:editPromoId?"PUT":"POST",body:JSON.stringify({id:editPromoId,title:$("pTitle").value,big:$("pBig").value,content:$("pContent").value,start_date:$("pStart").value,end_date:$("pEnd").value,image_text:$("pImage").value,sort:Number($("pSort").value)||99,active:true})});$("clearPromo").click();load()}catch(e){alert(e.message)}};
+$("savePromo").onclick=async()=>{try{const cur=editPromoId?(data.promos||[]).find(x=>x.id===editPromoId):null;
+ await api("/api/admin/promos",{method:editPromoId?"PUT":"POST",body:JSON.stringify({id:editPromoId,title:$("pTitle").value,big:$("pBig").value,content:$("pContent").value,start_date:$("pStart").value,end_date:$("pEnd").value,image_text:$("pImage").value,sort:Number($("pSort").value)||99,active:cur?cur.active:true})});
+ $("clearPromo").click();$("promoForm").hidden=true;load()}catch(e){alert(e.message)}};
 $("acceptBtn").onclick=async()=>{await api("/api/admin/settings",{method:"PUT",body:JSON.stringify({accepting:data.accepting===false})});load()};
-$("refresh").onclick=load;
+$("refresh").onclick=()=>load();
 $("clearItem").onclick=()=>{editId="";["iCat","iCode","iName","iPrice","iDesc","iSort"].forEach(id=>$(id).value="");$("saveItem").textContent="新增項目"};
-$("saveItem").onclick=async()=>{await api("/api/admin/items",{method:editId?"PUT":"POST",body:JSON.stringify({id:editId,cat:$("iCat").value,code:$("iCode").value,name:$("iName").value,price:$("iPrice").value===""?null:Number($("iPrice").value),desc:$("iDesc").value,sort:Number($("iSort").value)||99,active:true})});$("clearItem").click();load()};
-$("changePw").onclick=async()=>{if($("newPw").value!==$("newPw2").value){alert("兩次新密碼不一致");return}try{await api("/api/admin/password",{method:"PUT",body:JSON.stringify({oldPassword:$("oldPw").value,newPassword:$("newPw").value})});token="";sessionStorage.removeItem("guomu-admin-token");$("pw").value="";$("login").hidden=false;$("app").hidden=true;$("loginMsg").textContent="密碼已更改，請用新密碼登入";alert("密碼已更改，請重新登入")}catch(e){alert(e.message)}};
+$("saveItem").onclick=async()=>{try{const cur=editId?(data.items||[]).find(x=>x.id===editId):null;
+ await api("/api/admin/items",{method:editId?"PUT":"POST",body:JSON.stringify({id:editId,cat:$("iCat").value,code:$("iCode").value,name:$("iName").value,price:$("iPrice").value===""?null:Number($("iPrice").value),desc:$("iDesc").value,sort:Number($("iSort").value)||99,active:cur?cur.active:true})});
+ $("clearItem").click();$("itemForm").hidden=true;load()}catch(e){alert(e.message)}};
+$("changePw").onclick=async()=>{if($("newPw").value!==$("newPw2").value){alert("兩次新密碼不一致");return}try{await api("/api/admin/password",{method:"PUT",body:JSON.stringify({oldPassword:$("oldPw").value,newPassword:$("newPw").value})});token="";sessionStorage.removeItem("guomu-admin-token");$("pw").value="";$("login").hidden=false;$("app").hidden=true;$("bottomNav").hidden=true;$("acceptPill").hidden=true;$("loginMsg").textContent="密碼已更改，請用新密碼登入";alert("密碼已更改，請重新登入")}catch(e){alert(e.message)}};
 
-// ---- PWA + 新訂單通知 ----
+/* ---- PWA + 新訂單通知 ---- */
 let swReg=null,deferredInstall=null;
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/admin-sw.js").then(r=>swReg=r).catch(()=>{});
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;$("installBtn").hidden=false});
@@ -165,12 +439,16 @@ function showNotify(title,body){const opt={body,icon:"/icons/icon-192.png",badge
  else try{new Notification(title,opt)}catch(e){}}
 let toastTimer=null;
 function toast(html){const t=$("toast");t.innerHTML=html;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),9000)}
-$("toast").onclick=()=>{$("toast").classList.remove("show");markSeen();document.querySelector("#orders").scrollIntoView({behavior:"smooth"})};
+$("toast").onclick=()=>{$("toast").classList.remove("show");markSeen();showPage("orders")};
 const seenKey="guomu-seen-orders";
 const getSeen=()=>new Set(JSON.parse(localStorage.getItem(seenKey)||"[]"));
 function markSeen(){if(data)localStorage.setItem(seenKey,JSON.stringify((data.orders||[]).map(o=>o.id)));paintBadge()}
 function unreadOrders(){if(!data)return[];const seen=getSeen();return(data.orders||[]).filter(o=>o.status==="待確認"&&!seen.has(o.id))}
 function paintBadge(){const n=unreadOrders().length,b=$("unreadBadge");b.hidden=!n;b.textContent=n;
+ const navBtn=document.querySelector('#bottomNav button[data-page="orders"]');
+ let nb=navBtn.querySelector(".nbadge");
+ if(n){if(!nb){nb=document.createElement("span");nb.className="nbadge";navBtn.appendChild(nb)}nb.textContent=n}
+ else if(nb)nb.remove();
  if(navigator.setAppBadge){n?navigator.setAppBadge(n).catch(()=>{}):navigator.clearAppBadge&&navigator.clearAppBadge().catch(()=>{})}}
 let baselineDone=false,polling=false;
 async function pollOrders(){if(!token||polling||document.hidden)return;polling=true;
@@ -178,7 +456,7 @@ async function pollOrders(){if(!token||polling||document.hidden)return;polling=t
   const incoming=(fresh.orders||[]).filter(o=>!oldIds.has(o.id));
   data=fresh;render();paintBadge();
   if(baselineDone&&incoming.length){const o=incoming[0];
-   const when=(o.slot_date||String(o.when||"").slice(0,10))+" "+(o.slot_time||String(o.when||"").slice(11,16));
+   const when=dLabel(oDate(o))+" "+oTime(o);
    toast(`<b>新預約進來了</b><br>${esc(o.customer)} · ${esc(o.item)}<br>${esc(when)}（點我看訂單）`);
    beep();if("Notification" in window&&Notification.permission==="granted")
     showNotify("新預約｜預約管理",`${o.customer} ${o.item} ${when}`);}
