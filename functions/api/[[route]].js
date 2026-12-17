@@ -55,7 +55,8 @@ async function ensureTables(env){await env.DB.prepare("CREATE TABLE IF NOT EXIST
 async function listPromos(env,publicOnly=false){await ensureTables(env);const today=fmtDate(taipeiNow());const{results}=await env.DB.prepare("SELECT * FROM promos ORDER BY sort").all();return results.map(r=>({...r,active:!!r.active})).filter(r=>!publicOnly||(r.active&&(!r.start_date||r.start_date<=today)&&(!r.end_date||r.end_date>=today)))}
 function pausedCard(){return flex("暫停接客",bubble("暫停接客","Uc 目前忙碌中，暫停接受新預約",[txt("請稍後再來，或先看價目與店家資訊。",{size:"sm",color:LC.sub})],[btn("看價目表","a=price"),btn("店家資訊","a=info","secondary")]))}
 // ===== LINE Messaging API 原生卡片（與官網同一 D1 同步）=====
-// 預約：一律跳 LIFF 小卡（一般：選日期→選項目；最新活動：選項目→選日期），舊 Flex 日期卡已去除、不可再產生
+// 預約：一律跳 LIFF 小卡（選日期→選項目），舊 Flex 日期卡已去除、不可再產生
+// 最新活動：只顯示活動內容卡，不跳預約、不混價目、無按鈕導引（2026-12-17 使用者定版）
 // 價目/活動/資訊：Flex 卡直接在 LINE 聊天頁呈現，不跳官網
 const LC = { bg:"#F7F3EE", head:"#EDE6DA", gold:"#B08D57", rose:"#C48B8B", ink:"#3A332C", sub:"#8A7D6B", line:"#E3D9C8" };
 const money = p => p == null ? "店家確認" : "NT$" + Number(p).toLocaleString("zh-TW");
@@ -71,9 +72,9 @@ const uriBtn = (label,uri,style="primary") => ({type:"button",style,height:"sm",
 const BOOKING_URI="https://liff.line.me/2013246996-PixtEsdg";
 const BOOKING_ITEM_FIRST_URI=BOOKING_URI+"?liff.state="+encodeURIComponent("?flow=item");
 function bookingEntryCard(itemFirst=false){
-  return flex("果沐美學線上預約",bubble("線上預約",itemFirst?"最新活動：先選項目，再選日期":"先選日期，再選項目",
+  return flex("果沐美學線上預約",bubble("線上預約",itemFirst?"先選項目，再選日期":"先選日期，再選項目",
     [txt("整月日期完整顯示，左右鍵切換月份；選好送出，業主會親自回覆確認。",{size:"sm",color:LC.sub})],
-    [uriBtn(itemFirst?"選項目預約活動":"開始預約",itemFirst?BOOKING_ITEM_FIRST_URI:BOOKING_URI)],
+    [uriBtn(itemFirst?"選項目預約":"開始預約",itemFirst?BOOKING_ITEM_FIRST_URI:BOOKING_URI)],
     {compact:true}));
 }
 function bubble(title,sub,bodyContents,footerContents,opts={}){
@@ -227,13 +228,22 @@ async function priceCard(env,ci,page=0){
   return flex("果沐美學價目表（左右滑切換分類）",bubbles.slice(0,12));
 }
 async function promoCard(env){
+  // 最新活動只顯示活動內容：單卡列出全部活動，無預約/價目按鈕，客人看完自己點線上預約
   const promos=await listPromos(env,true);
-  if(!promos.length) return flex("本月活動",bubble("最新活動","目前沒有進行中的活動",[txt("有新活動會在這裡公布，歡迎先看價目。",{size:"sm",color:LC.sub})],[btn("看價目表","a=price"),uriBtn("直接預約活動",BOOKING_ITEM_FIRST_URI,"secondary")],{compact:true}));
-  const bubbles=promos.slice(0,10).map(pr=>bubble(pr.title,(pr.start_date||pr.end_date)?((pr.start_date||"即日起")+" – "+(pr.end_date||"名額有限")):"名額有限，預約時備註活動",[
-    ...(pr.big?[txt(pr.big,{size:"xl",weight:"bold",color:LC.rose})]:[]),
-    txt(pr.content||"",{size:"sm",color:LC.sub,margin:"md"}),
-    ...(pr.image_text?[txt(pr.image_text,{size:"xs",color:LC.gold,margin:"md"})]:[])],
-    [uriBtn("直接預約活動",BOOKING_ITEM_FIRST_URI),btn("看價目表","a=price","secondary")],{compact:true}));
+  if(!promos.length) return flex("最新活動",bubble("最新活動","本月活動",[txt("目前沒有進行中的活動，有新活動會在這裡公布。",{size:"sm",color:LC.sub}),txt("活動內容以店家公告為準",{size:"xs",color:LC.sub,align:"center",margin:"md"})],null,{compact:true}));
+  const bubbles=[];
+  for(let i=0;i<promos.length;i+=3){
+    const rows=[];
+    promos.slice(i,i+3).forEach((pr,idx)=>{
+      if(idx) rows.push(sep());
+      rows.push({type:"box",layout:"horizontal",margin:idx?"md":undefined,contents:[txt(pr.title,{size:"sm",weight:"bold",flex:3}),txt(pr.big||"",{size:"md",weight:"bold",color:LC.rose,align:"end",flex:2})]});
+      const period=(pr.start_date||pr.end_date)?((pr.start_date||"即日起")+" – "+(pr.end_date||"")):"";
+      if(period) rows.push(txt(period,{size:"xs",color:LC.gold}));
+      if(pr.content) rows.push(txt(pr.content,{size:"xs",color:LC.sub}));
+    });
+    rows.push(txt("活動內容以店家公告為準",{size:"xs",color:LC.sub,align:"center",margin:"md"}));
+    bubbles.push(bubble("最新活動","本月活動",rows,null,{compact:true}));
+  }
   return flex("最新活動",bubbles.length===1?bubbles[0]:bubbles);
 }
 const SHOP_ADDR="苗栗縣竹南鎮大埔里科專五路303號";
@@ -297,13 +307,13 @@ async function lineReply(env,replyToken,messages){
 }
 
 // 圖文選單（2500x1430，人像放大、整體小一些些）：端點觸發，用既有 Channel ID+Secret 換 token
-// 圖片放站上 /line-menu-half.png；01 連 LIFF 選日期選項目，03 最新活動直連 LIFF 選項目選日期，02/04 傳文字觸發原生卡
+// 圖片放站上 /line-menu-half.png；01 連 LIFF 選日期選項目，03 最新活動只顯示活動內容卡（postback a=promo，不跳預約），02/04 傳文字觸發原生卡
 function richMenuPayload(){
   return {size:{width:2500,height:1430},selected:true,name:"果沐美學白金選單",chatBarText:"選單",areas:[
     {bounds:{x:0,y:0,width:840,height:1430},action:{type:"uri",label:"果沐美學官網",uri:"https://uc0981878909.com"}},
     {bounds:{x:840,y:0,width:830,height:715},action:{type:"uri",label:"線上預約",uri:"https://liff.line.me/2013246996-PixtEsdg"}},
     {bounds:{x:1670,y:0,width:830,height:715},action:{type:"message",label:"價目菜單",text:"價目"}},
-    {bounds:{x:840,y:715,width:830,height:715},action:{type:"uri",label:"最新活動",uri:BOOKING_ITEM_FIRST_URI}},
+    {bounds:{x:840,y:715,width:830,height:715},action:{type:"postback",label:"最新活動",data:"a=promo"}},
     {bounds:{x:1670,y:715,width:830,height:715},action:{type:"message",label:"店家資訊",text:"資訊"}}]};
 }
 async function createRichMenu(env,origin){
