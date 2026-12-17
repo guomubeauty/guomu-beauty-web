@@ -43,6 +43,16 @@ async function checkAuth(request, env) {
 
 async function getSetting(env,key,fallback=null){try{const r=await env.DB.prepare("SELECT value FROM settings WHERE key=?").bind(key).first();return r?r.value:fallback}catch{return fallback}}
 async function isAccepting(env){return (await getSetting(env,"accepting","on"))!=="off"}
+const DEFAULT_BOOKING={open:"11:00",close:"20:30",step:30,closedDates:[],blocked:[],weeklyOff:[]};
+async function bookingConfig(env){try{const v=await getSetting(env,"booking_config",null);return {...DEFAULT_BOOKING,...(v?JSON.parse(v):{})}}catch{return {...DEFAULT_BOOKING}}}
+function mins(t){const[a,b]=String(t||"").split(":").map(Number);return a*60+(b||0)}
+function slotList(cfg){const out=[],step=[15,30,60].includes(Number(cfg.step))?Number(cfg.step):30;for(let m=mins(cfg.open);m<=mins(cfg.close);m+=step)out.push(String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"));return out}
+function dayClosed(cfg,ds){if((cfg.closedDates||[]).includes(ds))return true;const wd=new Date(ds+"T12:00:00").getDay();return (cfg.weeklyOff||[]).map(Number).includes(wd)}
+function slotBlocked(cfg,ds,t){if(dayClosed(cfg,ds))return true;return (cfg.blocked||[]).some(b=>b.date===ds&&(!b.time||b.time===t))}
+async function ensureTables(env){await env.DB.prepare("CREATE TABLE IF NOT EXISTS promos (id TEXT PRIMARY KEY,title TEXT,big TEXT,content TEXT,start_date TEXT,end_date TEXT,image_text TEXT,active INTEGER DEFAULT 1,sort INTEGER DEFAULT 99)").run();
+ const c=await env.DB.prepare("SELECT COUNT(*) AS n FROM promos").first();if(c&&Number(c.n)===0){const seed=[["promo1","雙人同行保養","各折 $200","好姐妹或帶媽咪一起做客製抗衰保養，兩人各折 200 元。","","","雙人保養",1,1],["promo2","12 月壽星 · 緊緻小 V 臉","$4,888","T1＋T2＋T3 組合，限 12 月生日壽星。","","","壽星小V臉",1,2],["promo3","私密處全除新客","85 折","巴西式全除 V.I.O，新客 85 折。","","","新客85折",1,3]];
+ for(const r of seed)await env.DB.prepare("INSERT OR IGNORE INTO promos VALUES (?,?,?,?,?,?,?,?,?)").bind(...r).run();}}
+async function listPromos(env,publicOnly=false){await ensureTables(env);const today=fmtDate(taipeiNow());const{results}=await env.DB.prepare("SELECT * FROM promos ORDER BY sort").all();return results.map(r=>({...r,active:!!r.active})).filter(r=>!publicOnly||(r.active&&(!r.start_date||r.start_date<=today)&&(!r.end_date||r.end_date>=today)))}
 function pausedCard(){return flex("暫停接客",bubble("暫停接客","Uc 目前忙碌中，暫停接受新預約",[txt("請稍後再來，或先看價目與店家資訊。",{size:"sm",color:LC.sub})],[msgBtn("看價目表","價目"),msgBtn("店家資訊","資訊")]))}
 // ===== LINE Messaging API 原生卡片（與官網同一 D1 同步）=====
 // 預約：日期卡→時段卡（扣已訂）→分類→項目（D1 價格）→確認卡→寫入訂單待確認
@@ -69,8 +79,9 @@ const sep = () => ({type:"separator",margin:"md",color:LC.line});
 
 // 未來 14 天（與官網一致）：左右捲動兩頁（本週／下週），每格標剩餘時段
 // 剩餘數與官網同一 D1 即時計算：已被訂（待確認／已預約）與今天已過時間都扣除
-const BOOK_DAYS=14, SLOT_TOTAL=20; // 11:00–20:30 每半點一格
+const BOOK_DAYS=14;
 async function dateCard(env){
+  const cfg=await bookingConfig(env), allSlots=slotList(cfg);
   const now=taipeiNow(), today=fmtDate(now), nowMin=now.getHours()*60+now.getMinutes();
   const end=new Date(now); end.setDate(now.getDate()+BOOK_DAYS-1);
   const bookedCount={};
@@ -84,8 +95,8 @@ async function dateCard(env){
     const cells=[];
     for(let i=page*7;i<page*7+7;i++){
       const d=new Date(now); d.setDate(now.getDate()+i); const ds=fmtDate(d);
-      let remain=SLOT_TOTAL-(bookedCount[ds]||0);
-      if(i===0){ let past=0; for(let m=11*60;m<=20*60+30;m+=30) if(m<=nowMin) past++; remain-=past; }
+      let remain=dayClosed(cfg,ds)?0:allSlots.filter(t=>!slotBlocked(cfg,ds,t)).length-(bookedCount[ds]||0);
+      if(i===0){ remain-=allSlots.filter(t=>mins(t)<=nowMin&&!slotBlocked(cfg,ds,t)).length; }
       remain=Math.max(0,remain);
       const label=(i===0?"今天 ":i===1?"明天 ":"")+dateLabel(ds)+(remain?` 剩${remain}`:" 已滿");
       cells.push(btn(label,"a=slots&d="+ds, i===0?"primary":"secondary"));
@@ -93,7 +104,7 @@ async function dateCard(env){
     const rows=[];
     for(let i=0;i<cells.length;i+=2)
       rows.push({type:"box",layout:"horizontal",spacing:"sm",contents:cells.slice(i,i+2)});
-    return bubble("線上預約 · "+title,"14天任選 · 11:00–21:00 · "+sub,[
+    return bubble("線上預約 · "+title,"14天任選 · "+cfg.open+"–"+cfg.close+" · "+sub,[
       txt("左右滑看下週，已約時段不顯示。",{size:"xs",color:LC.sub}),sep(),...rows],
       [msgBtn("看價目表","價目")]);
   });
@@ -107,12 +118,13 @@ function validBookDate(ds){
 }
 async function slotsCard(env,ds){
   if(!validBookDate(ds)) return dateCard(env);
+  const cfg=await bookingConfig(env);
   const {results}=await env.DB.prepare("SELECT slot_time FROM orders WHERE slot_date=? AND status IN ('待確認','已預約')").bind(ds).all();
   const taken=new Set(results.map(r=>r.slot_time));
   const now=taipeiNow(), isToday=ds===fmtDate(now), nowMin=now.getHours()*60+now.getMinutes();
   const slots=[];
-  for(let m=11*60;m<=20*60+30;m+=30){ const t=String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
-    if(taken.has(t)) continue; if(isToday && m<=nowMin) continue; slots.push(t); }
+  for(const t of slotList(cfg)){ const m=mins(t);
+    if(taken.has(t)||slotBlocked(cfg,ds,t)) continue; if(isToday && m<=nowMin) continue; slots.push(t); }
   if(!slots.length) return flex("時段已滿",bubble(dateLabel(ds),"這天可預約時段已滿，請換一天",[txt("已被預約的時段不會顯示。",{size:"sm",color:LC.sub})],[btn("換日期","a=date")]));
   const rows=[];
   for(let i=0;i<slots.length;i+=3) rows.push({type:"box",layout:"horizontal",spacing:"sm",contents:slots.slice(i,i+3).map(t=>btn(t,"a=cat&d="+ds+"&t="+t,"secondary"))});
@@ -151,6 +163,8 @@ async function confirmCard(env,ds,t,id){
 }
 async function bookFromLine(env,ds,t,id,userId){
   if(!(await isAccepting(env))) return [pausedCard()];
+  const cfg=await bookingConfig(env);
+  if(!validBookDate(ds)||!slotList(cfg).includes(t)||slotBlocked(cfg,ds,t)) return [{type:"text",text:"這個時段目前不開放預約，請換一個時間。"},await dateCard(env)];
   const taken=await env.DB.prepare("SELECT id FROM orders WHERE slot_date=? AND slot_time=? AND status IN ('待確認','已預約')").bind(ds,t).first();
   if(taken){ const c=await slotsCard(env,ds); return [{type:"text",text:"這個時段剛被預約走了，請換一個時間。"},c]; }
   const it=await env.DB.prepare("SELECT id,code,name,price FROM items WHERE id=? AND active=1").bind(id).first();
@@ -185,12 +199,15 @@ async function priceCard(env){
   }
   return flex("果沐美學價目表",bubbles.slice(0,12));
 }
-function promoCard(){
-  return flex("本月活動",bubble("12 月活動","名額有限，預約時備註活動",[
-    txt("雙人同行，各折 NT$200",{size:"md",weight:"bold"}),txt("兩人一起保養更划算",{size:"sm",color:LC.sub}),sep(),
-    txt("12 月壽星小 V 臉 NT$4,888",{size:"md",weight:"bold",margin:"md"}),txt("T1＋T2＋T3 組合",{size:"sm",color:LC.sub}),sep(),
-    txt("私密全除新客 85 折",{size:"md",weight:"bold",margin:"md"}),txt("巴西式全除 V.I.O",{size:"sm",color:LC.sub})],
+async function promoCard(env){
+  const promos=await listPromos(env,true);
+  if(!promos.length) return flex("本月活動",bubble("最新活動","目前沒有進行中的活動",[txt("有新活動會在這裡公布，歡迎先看價目。",{size:"sm",color:LC.sub})],[msgBtn("看價目表","價目"),msgBtn("線上預約","預約")]));
+  const bubbles=promos.slice(0,10).map(pr=>bubble(pr.title,(pr.start_date||pr.end_date)?((pr.start_date||"即日起")+" – "+(pr.end_date||"名額有限")):"名額有限，預約時備註活動",[
+    ...(pr.big?[txt(pr.big,{size:"xl",weight:"bold",color:LC.rose})]:[]),
+    txt(pr.content||"",{size:"sm",color:LC.sub,margin:"md"}),
+    ...(pr.image_text?[txt(pr.image_text,{size:"xs",color:LC.gold,margin:"md"})]:[])],
     [msgBtn("線上預約","預約"),msgBtn("看價目表","價目")]));
+  return flex("最新活動",bubbles.length===1?bubbles[0]:bubbles);
 }
 const SHOP_ADDR="苗栗縣竹南鎮大埔里科專五路303號";
 const GOOGLE_NAV="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent("果沐美學 "+SHOP_ADDR);
@@ -274,7 +291,7 @@ async function handleLineEvent(env,ev){
     const s=String(ev.message.text||"").trim();
     if(/預約|線上預約|訂位/.test(s)) return lineReply(env,ev.replyToken,(await isAccepting(env))?await dateCard(env):pausedCard());
     if(/價目|價格|菜單|多少錢/.test(s)) return lineReply(env,ev.replyToken,await priceCard(env));
-    if(/活動|優惠|折扣/.test(s)) return lineReply(env,ev.replyToken,promoCard());
+    if(/活動|優惠|折扣/.test(s)) return lineReply(env,ev.replyToken,await promoCard(env));
     if(/資訊|地址|電話|營業|在哪/.test(s)) return lineReply(env,ev.replyToken,infoCard());
     return lineReply(env,ev.replyToken,menuCard());
   }
@@ -302,7 +319,8 @@ export async function onRequest({ request, env, params }) {
       const { results } = await env.DB.prepare("SELECT id,cat,code,name,price,desc,active,sort FROM items ORDER BY sort").all();
       return json({ items: results.map(r => ({ ...r, active: !!r.active })) });
     }
-    if (route === "settings" && method === "GET") return json({accepting:await isAccepting(env)});
+    if (route === "settings" && method === "GET") return json({accepting:await isAccepting(env),booking:await bookingConfig(env)});
+    if (route === "promos" && method === "GET") return json({promos:await listPromos(env,true)});
     if (route === "slots" && method === "GET") {
       const { results } = await env.DB.prepare(
         "SELECT slot_date AS date, slot_time AS time FROM orders WHERE status IN ('待確認','已預約') AND slot_date >= date('now','+8 hours')").all();
@@ -313,6 +331,8 @@ export async function onRequest({ request, env, params }) {
       const b = await request.json();
       const date = clean(b.date, 10), time = clean(b.time, 5);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return json({ error: "日期時間不正確" }, 400);
+      const cfg=await bookingConfig(env);
+      if(!slotList(cfg).includes(time)||slotBlocked(cfg,date,time)) return json({error:"slot_closed",message:"此時段不開放預約"},403);
       const taken = await env.DB.prepare(
         "SELECT id FROM orders WHERE slot_date=? AND slot_time=? AND status IN ('待確認','已預約')").bind(date, time).first();
       if (taken) return json({ error: "slot_taken" }, 409);
@@ -368,19 +388,59 @@ export async function onRequest({ request, env, params }) {
     }
     if (route.startsWith("admin/")) {
       if (!(await checkAuth(request, env))) return json({ error: "未登入" }, 401);
+      if (route === "admin/password" && method === "PUT") {
+        const b=await request.json();const hash=await passwordHash(env);
+        if(!hash)return json({error:"尚未設定密碼"},409);
+        if((await sha256(String(b.oldPassword||""))) !== hash)return json({error:"舊密碼不正確"},401);
+        if(!b.newPassword||String(b.newPassword).length<6)return json({error:"新密碼至少 6 個字"},400);
+        if(String(b.newPassword)===String(b.oldPassword))return json({error:"新密碼不可與舊密碼相同"},400);
+        await env.DB.prepare("INSERT INTO settings (key,value) VALUES ('admin_password_hash',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(await sha256(String(b.newPassword))).run();
+        return json({ok:true,reauth:true});
+      }
       if (route === "admin/data" && method === "GET") {
         const items = (await env.DB.prepare("SELECT id,cat,code,name,price,desc,active,sort FROM items ORDER BY sort").all()).results
           .map(r => ({ ...r, active: !!r.active }));
         const customers = (await env.DB.prepare("SELECT id,name,phone,note FROM customers").all()).results;
         const orders = (await env.DB.prepare(
           "SELECT id,customer,item,amount,when_at AS \"when\",slot_date,slot_time,phone,status,note,created_at FROM orders ORDER BY when_at ASC").all()).results;
-        return json({ items, customers, orders, accepting: await isAccepting(env) });
+        return json({ items, customers, orders, accepting: await isAccepting(env), booking: await bookingConfig(env), promos: await listPromos(env) });
       }
-      if (route === "admin/settings" && method === "GET") return json({accepting:await isAccepting(env)});
+      if (route === "admin/settings" && method === "GET") return json({accepting:await isAccepting(env),booking:await bookingConfig(env)});
       if (route === "admin/settings" && method === "PUT") {
-        const b=await request.json(); const val=b.accepting?"on":"off";
-        await env.DB.prepare("INSERT INTO settings (key,value) VALUES ('accepting',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(val).run();
-        return json({ok:true,accepting:val==="on"});
+        const b=await request.json();
+        if(b.accepting!==undefined){const val=b.accepting?"on":"off";
+        await env.DB.prepare("INSERT INTO settings (key,value) VALUES ('accepting',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(val).run();}
+        if(b.booking){const cur=await bookingConfig(env);const cfg={...cur,...b.booking};
+          if(!/^\d{2}:\d{2}$/.test(cfg.open)||!/^\d{2}:\d{2}$/.test(cfg.close)||mins(cfg.open)>=mins(cfg.close))return json({error:"可預約起訖時間不正確"},400);
+          cfg.closedDates=(cfg.closedDates||[]).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).slice(0,200);
+          cfg.blocked=(cfg.blocked||[]).filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)).map(x=>({date:x.date,time:/^\d{2}:\d{2}$/.test(x.time||"")?x.time:""})).slice(0,500);
+          cfg.weeklyOff=(cfg.weeklyOff||[]).map(Number).filter(n=>n>=0&&n<=6);
+          await env.DB.prepare("INSERT INTO settings (key,value) VALUES ('booking_config',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(JSON.stringify(cfg)).run();}
+        return json({ok:true,accepting:await isAccepting(env),booking:await bookingConfig(env)});
+      }
+      if (route === "admin/orders" && (method === "POST" || method === "PUT")) {
+        const b=await request.json();const id=clean(b.id,40)||uid();
+        const date=clean(b.slot_date||b.date,10),time=clean(b.slot_time||b.time,5),status=clean(b.status,10)||"待確認";
+        if(!clean(b.customer,50)||!clean(b.item,300))return json({error:"客人與項目必填"},400);
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d{2}:\d{2}$/.test(time))return json({error:"日期時間不正確"},400);
+        if(!["待確認","已預約","已完成","取消"].includes(status))return json({error:"狀態不正確"},400);
+        if(["待確認","已預約"].includes(status)){const taken=await env.DB.prepare("SELECT id FROM orders WHERE slot_date=? AND slot_time=? AND status IN ('待確認','已預約') AND id<>?").bind(date,time,id).first();if(taken)return json({error:"slot_taken",message:"同時段已有預約"},409);}
+        await env.DB.prepare("INSERT INTO orders (id,customer,item,amount,when_at,slot_date,slot_time,status,note,phone,items_json,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET customer=excluded.customer,item=excluded.item,amount=excluded.amount,when_at=excluded.when_at,slot_date=excluded.slot_date,slot_time=excluded.slot_time,status=excluded.status,note=excluded.note,phone=excluded.phone")
+        .bind(id,clean(b.customer,50),clean(b.item,300),Number(b.amount)||0,date+"T"+time,date,time,status,clean(b.note,500),clean(b.phone,30),"[]",new Date().toISOString()).run();
+        return json({ok:true,id});
+      }
+      if (route.startsWith("admin/orders/") && method === "DELETE") {
+        await env.DB.prepare("DELETE FROM orders WHERE id=?").bind(clean(route.slice(13),40)).run();return json({ok:true});
+      }
+      if (route === "admin/promos" && (method === "POST" || method === "PUT")) {
+        await ensureTables(env);const b=await request.json();const id=clean(b.id,40)||uid();
+        if(!clean(b.title,80))return json({error:"活動標題必填"},400);
+        await env.DB.prepare("INSERT INTO promos (id,title,big,content,start_date,end_date,image_text,active,sort) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,big=excluded.big,content=excluded.content,start_date=excluded.start_date,end_date=excluded.end_date,image_text=excluded.image_text,active=excluded.active,sort=excluded.sort")
+        .bind(id,clean(b.title,80),clean(b.big,40),clean(b.content,500),clean(b.start_date,10),clean(b.end_date,10),clean(b.image_text,120),b.active===false||b.active===0?0:1,b.sort===undefined||b.sort===""?99:Number(b.sort)).run();
+        return json({ok:true,id});
+      }
+      if (route.startsWith("admin/promos/") && method === "DELETE") {
+        await ensureTables(env);await env.DB.prepare("DELETE FROM promos WHERE id=?").bind(clean(route.slice(13),40)).run();return json({ok:true});
       }
       if (route === "admin/items" && (method === "POST" || method === "PUT")) {
         const i=await request.json(); const id=clean(i.id,40)||uid();
