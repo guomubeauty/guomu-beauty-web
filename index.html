@@ -1637,7 +1637,17 @@ body{background:
  radial-gradient(ellipse 48% 36% at 108% 66%,rgba(226,198,202,.5),transparent 65%),
  radial-gradient(ellipse 44% 32% at 6% 96%,rgba(207,196,180,.55),transparent 65%),
  linear-gradient(180deg,#fbf9f5 0%,#eaf0f2 36%,#f7f0e9 70%,#e8eef0 100%)}
-.shine{background:linear-gradient(100deg,#2e383f 0%,#71828d 26%,#a9855f 50%,#5d6a72 74%,#2e383f 100%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text}
+/* 美學斜光細緻版（2026-12-17 使用者確認）：果沐深墨不動；美學固定白金材質
+   連續細分漸層（珍珠天光→香檳→柔和地平線→暖色地面反射），一道斜向光澤
+   左上往右下單向掠過後停頓，不來回、不整片變色卡住。 */
+.shine{background-image:
+ linear-gradient(115deg,transparent 0%,transparent 40%,rgba(255,255,255,.14)44%,rgba(255,255,255,.55)47.5%,rgba(255,255,255,.96)50%,rgba(255,243,218,.68)52.5%,rgba(122,102,72,.16)55.5%,transparent 60%,transparent 100%),
+ linear-gradient(180deg,#5f707b 0%,#7e939e 7%,#a7b8be 14%,#d3dde0 20%,#f2eee1 26%,#e7d8ba 32%,#d2b98f 38%,#b99a6e 44%,#a38a68 49%,#8a7558 53%,#a8926e 58%,#bda27a 64%,#dcc7a2 70%,#c8ae85 76%,#a98d68 82%,#97805f 88%,#7e6c54 94%,#6b5c49 100%);
+ background-size:260% 260%,100% 100%;background-position:115% 115%,0 0;background-repeat:no-repeat;
+ -webkit-background-clip:text;background-clip:text;color:transparent;
+ animation:shineGloss 9s cubic-bezier(.45,0,.2,1) infinite}
+@keyframes shineGloss{0%,24%{background-position:115% 115%,0 0}72%,100%{background-position:-15% -15%,0 0}}
+@media(prefers-reduced-motion:reduce){.shine{animation:none;background-position:-15% -15%,0 0}}
 
 /* 導覽：品牌字距拉開，刊頭感 */
 .nav-in{background:rgba(255,253,250,.86)}
