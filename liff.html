@@ -117,7 +117,7 @@ function renderPromos(){const el=$('promos');el.innerHTML='';
   b.className='promo'+(selPromo&&selPromo.id===pr.id?' sel':'');
   const big=document.createElement('span');big.className='big';big.textContent=pr.big||'';
   const t=document.createElement('b');t.textContent=pr.title;
-  const c=document.createElement('small');c.textContent=pr.content||'';
+  const c=document.createElement('small');c.textContent=(pr.month?pr.month.replace('-','年')+'月活動 · ':'')+(pr.content||'');
   b.append(big,t,c);
   b.onclick=()=>{selPromo=selPromo&&selPromo.id===pr.id?null:pr;
    const rel=selPromo?promoItem(selPromo):null;

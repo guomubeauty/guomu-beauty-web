@@ -3667,7 +3667,7 @@ fromHash(true); /* 深連結進站直接到位，不播過場 */
 })();
 </script>
 <script>fetch("/api/promos").then(r=>r.json()).then(d=>{var ps=(d.promos||[]).filter(p=>p.active!==false);if(!ps.length)return;var grid=document.querySelector(".promo-grid");if(!grid)return;var esc=function(x){return String(x||"").replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})};
-grid.innerHTML=ps.map(function(p){return '<div class="promo-cell"><h3>'+esc(p.title)+'</h3>'+(p.big?'<p class="big">'+esc(p.big)+'</p>':'')+'<p>'+esc(p.content)+'</p>'+(p.image_text?'<small>'+esc(p.image_text)+'</small>':'')+'</div>'}).join("");
+grid.innerHTML=ps.map(function(p){return '<div class="promo-cell"><h3>'+esc(p.title)+'</h3>'+(p.big?'<p class="big">'+esc(p.big)+'</p>':'')+'<p>'+esc(p.content)+'</p>'+(p.month?'<small>'+esc(p.month.replace('-','年')+'月活動')+'</small>':'')+(p.image_text?'<small>'+esc(p.image_text)+'</small>':'')+'</div>'}).join("");
 var ex=document.querySelector(".promo-extra");if(ex)ex.style.display="none";
 var title=document.querySelector("#page-promo .page-title b");if(title)title.textContent="最新活動";var h2=document.querySelector(".promo h2");if(h2)h2.textContent="最新活動";
 document.querySelectorAll(".promo-cell,.promo-extra").forEach(function(el){el.addEventListener("click",function(){window.open("https://line.me/R/oaMessage/@jfd3341c/?"+encodeURIComponent("活動"),"_blank")})});

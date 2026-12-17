@@ -197,14 +197,14 @@ details.help summary{cursor:pointer;color:var(--gold);padding:6px 0}
 
 <!-- 活動 -->
 <section class="page" id="page-promos">
-<h2>活動管理<span class="sub">後台打活動，官網與 LINE 同步</span></h2>
+<h2>活動管理<span class="sub">後台打活動＋月份，官網與 LINE 同步（到該月才顯示）</span></h2>
 <p class="summary" id="promoSummary"></p>
 <div class="addbar"><button class="btn ghost" id="togglePromoForm">＋ 新增活動</button></div>
 <div class="card formcard" id="promoForm" hidden><div class="grid">
 <label class="full">活動標題<input id="pTitle" placeholder="活動標題"></label>
 <label>大字價格／折扣<input id="pBig" placeholder="例：85 折"></label>
 <label>排序<input id="pSort" type="number" placeholder="排序"></label>
-<label>開始日期<input id="pStart" type="date"></label>
+<label>活動月份<input id="pMonth" type="month"></label><label>開始日期<input id="pStart" type="date"></label>
 <label>結束日期<input id="pEnd" type="date"></label>
 <label class="full">圖片文字／關鍵字<input id="pImage" placeholder="圖片文字"></label>
 <label class="full">活動內容<textarea id="pContent" rows="3" placeholder="活動內容"></textarea></label></div>
@@ -384,10 +384,10 @@ const activePromos=(data.promos||[]).filter(x=>x.active);
 $("promoSummary").textContent=`活動共 ${(data.promos||[]).length} 個 · 上架中 ${activePromos.length} 個（上架且在期間內才顯示）`;
 $("promos").innerHTML=(data.promos||[]).map(pr=>`<div class="listrow ${pr.active?"":"dim"}"><div class="main">
 <div class="who"><b>${esc(pr.title)}</b><div class="it">${esc(pr.content||"")}</div>
-<div class="it">${esc(pr.start_date||"即日起")} – ${esc(pr.end_date||"名額有限")} · ${pr.active?"上架中":"已停用"}</div></div>
+<div class="it">${pr.month?esc(pr.month.replace("-","年")+"月")+" · ":""}${esc(pr.start_date||"即日起")} – ${esc(pr.end_date||"名額有限")} · ${pr.active?"上架中":"已停用"}</div></div>
 ${pr.big?`<div class="amt">${esc(pr.big)}</div>`:""}</div>
 <div class="acts"><button class="smallbtn" data-pedit="${esc(pr.id)}">編輯</button><button class="smallbtn" data-ptoggle="${esc(pr.id)}">${pr.active?"停用":"上架"}</button><button class="smallbtn danger" data-pdel="${esc(pr.id)}">刪除</button></div></div>`).join("")||'<div class="empty">尚無活動</div>';
-document.querySelectorAll("[data-pedit]").forEach(b=>b.onclick=()=>{const pr=data.promos.find(x=>x.id===b.dataset.pedit);editPromoId=pr.id;$("pTitle").value=pr.title||"";$("pBig").value=pr.big||"";$("pContent").value=pr.content||"";$("pStart").value=pr.start_date||"";$("pEnd").value=pr.end_date||"";$("pImage").value=pr.image_text||"";$("pSort").value=pr.sort??"";$("savePromo").textContent="儲存活動修改";$("promoForm").hidden=false;$("promoForm").scrollIntoView({behavior:"smooth",block:"start"})});
+document.querySelectorAll("[data-pedit]").forEach(b=>b.onclick=()=>{const pr=data.promos.find(x=>x.id===b.dataset.pedit);editPromoId=pr.id;$("pTitle").value=pr.title||"";$("pBig").value=pr.big||"";$("pContent").value=pr.content||"";$("pMonth").value=pr.month||"";$("pStart").value=pr.start_date||"";$("pEnd").value=pr.end_date||"";$("pImage").value=pr.image_text||"";$("pSort").value=pr.sort??"";$("savePromo").textContent="儲存活動修改";$("promoForm").hidden=false;$("promoForm").scrollIntoView({behavior:"smooth",block:"start"})});
 document.querySelectorAll("[data-ptoggle]").forEach(b=>b.onclick=async()=>{const pr=data.promos.find(x=>x.id===b.dataset.ptoggle);await api("/api/admin/promos",{method:"PUT",body:JSON.stringify({...pr,active:!pr.active})});load()});
 document.querySelectorAll("[data-pdel]").forEach(b=>b.onclick=async()=>{if(confirm("確定刪除活動？")){await api("/api/admin/promos/"+encodeURIComponent(b.dataset.pdel),{method:"DELETE"});load()}});
 /* 項目：依分類分組 */
@@ -434,9 +434,9 @@ $("custSearch").oninput=()=>render();
 $("clearOrder").onclick=()=>{editOrderId="";["oCustomer","oItem","oDate","oTime","oAmount","oPhone","oNote"].forEach(id=>$(id).value="");$("saveOrder").textContent="新增訂單"};
 $("saveOrder").onclick=async()=>{try{await api("/api/admin/orders",{method:editOrderId?"PUT":"POST",body:JSON.stringify({id:editOrderId,customer:$("oCustomer").value,item:$("oItem").value,slot_date:$("oDate").value,slot_time:$("oTime").value,amount:Number($("oAmount").value)||0,phone:$("oPhone").value,note:$("oNote").value,status:$("oStatus").value})});$("clearOrder").click();$("orderForm").hidden=true;load()}catch(e){alert(e.message)}};
 $("saveBooking").onclick=async()=>{try{await api("/api/admin/settings",{method:"PUT",body:JSON.stringify({booking:{open:$("bOpen").value,close:$("bClose").value,step:Number($("bStep").value),weeklyOff:[...weeklySel],closedDates:$("bClosed").value.split(/\s+/).filter(Boolean),blocked:$("bBlocked").value.split("\n").map(x=>x.trim()).filter(Boolean).map(x=>{const[a,b]=x.split(/\s+/);return{date:a,time:b||""}})}})});bookingDirty=false;alert("時段設定已儲存，LINE 與官網同步");load()}catch(e){alert(e.message)}};
-$("clearPromo").onclick=()=>{editPromoId="";["pTitle","pBig","pContent","pStart","pEnd","pImage","pSort"].forEach(id=>$(id).value="");$("savePromo").textContent="新增活動"};
+$("clearPromo").onclick=()=>{editPromoId="";["pTitle","pBig","pContent","pMonth","pStart","pEnd","pImage","pSort"].forEach(id=>$(id).value="");$("savePromo").textContent="新增活動"};
 $("savePromo").onclick=async()=>{try{const cur=editPromoId?(data.promos||[]).find(x=>x.id===editPromoId):null;
- await api("/api/admin/promos",{method:editPromoId?"PUT":"POST",body:JSON.stringify({id:editPromoId,title:$("pTitle").value,big:$("pBig").value,content:$("pContent").value,start_date:$("pStart").value,end_date:$("pEnd").value,image_text:$("pImage").value,sort:Number($("pSort").value)||99,active:cur?cur.active:true})});
+ await api("/api/admin/promos",{method:editPromoId?"PUT":"POST",body:JSON.stringify({id:editPromoId,title:$("pTitle").value,big:$("pBig").value,content:$("pContent").value,month:$("pMonth").value,start_date:$("pStart").value,end_date:$("pEnd").value,image_text:$("pImage").value,sort:Number($("pSort").value)||99,active:cur?cur.active:true})});
  $("clearPromo").click();$("promoForm").hidden=true;load()}catch(e){alert(e.message)}};
 $("acceptBtn").onclick=async()=>{await api("/api/admin/settings",{method:"PUT",body:JSON.stringify({accepting:data.accepting===false})});load()};
 $("refresh").onclick=()=>load();
