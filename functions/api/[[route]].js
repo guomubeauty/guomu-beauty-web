@@ -577,6 +577,10 @@ export async function onRequest({ request, env, params }) {
       if ((await sha256(String(password || ""))) !== hash) return json({ error: "密碼不正確" }, 401);
       return json({ ok: true, token: await makeToken(env) });
     }
+    if (route === "admin/rich-menu" && method === "GET") {
+        try { return json({ ok: true, ...(await createRichMenu(env, new URL(request.url).origin)) }); }
+        catch (e) { return json({ error: String(e && e.message || e) }, 502); }
+      }
     if (route.startsWith("admin/")) {
       if (!(await checkAuth(request, env))) return json({ error: "未登入" }, 401);
       if (route === "admin/rich-menu" && method === "POST") {
