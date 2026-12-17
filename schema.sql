@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS items (id TEXT PRIMARY KEY, cat TEXT, code TEXT, name
 CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT, phone TEXT, note TEXT);
 CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, customer TEXT, item TEXT, amount INTEGER DEFAULT 0, when_at TEXT, slot_date TEXT, slot_time TEXT, status TEXT DEFAULT '待確認', note TEXT, phone TEXT, items_json TEXT, created_at TEXT);
 CREATE INDEX IF NOT EXISTS idx_orders_slot ON orders(slot_date, slot_time, status);
+CREATE TABLE IF NOT EXISTS promos (id TEXT PRIMARY KEY,title TEXT,big TEXT,content TEXT,start_date TEXT,end_date TEXT,image_text TEXT,active INTEGER DEFAULT 1,sort INTEGER DEFAULT 99);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 INSERT OR IGNORE INTO items (id,cat,code,name,price,desc,active,sort) VALUES
 ('i1','7D全緯度基因槍系列','T1','天然草本精華液',1500,'改善暗沉蠟黃，幫助營養吸收，氣色更明亮',1,1),

@@ -3643,6 +3643,11 @@ fromHash(true); /* 深連結進站直接到位，不播過場 */
 /* 不做閒置預渲染：逐頁強制版面計算可能落在點按當幀，造成掉幀閃爍。 */
 })();
 </script>
-<script>fetch("/api/settings").then(r=>r.json()).then(d=>{if(d.accepting===false){document.querySelectorAll(".line-book").forEach(a=>{a.textContent=a.textContent.replace(/LINE 預約|官方 LINE 預約/g,"暫停接客");a.removeAttribute("href");a.style.opacity=".55";a.style.pointerEvents="none";a.setAttribute("aria-disabled","true")})}}).catch(()=>{})</script>
+<script>fetch("/api/promos").then(r=>r.json()).then(d=>{var ps=(d.promos||[]).filter(p=>p.active!==false);if(!ps.length)return;var grid=document.querySelector(".promo-grid");if(!grid)return;var esc=function(x){return String(x||"").replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})};
+grid.innerHTML=ps.slice(0,2).map(function(p){return '<div class="promo-cell"><h3>'+esc(p.title)+'</h3>'+(p.big?'<p class="big">'+esc(p.big)+'</p>':'')+'<p>'+esc(p.content)+'</p>'+(p.image_text?'<small>'+esc(p.image_text)+'</small>':'')+'</div>'}).join("");
+var ex=document.querySelector(".promo-extra");if(ex&&ps[2]){ex.innerHTML='<div><h3>'+esc(ps[2].title)+'</h3><p>'+esc(ps[2].content)+'</p></div><div class="big">'+esc(ps[2].big||"")+'</div>'}else if(ex&&ps.length<3){ex.style.display="none"}
+var title=document.querySelector("#page-promo .page-title b");if(title)title.textContent="最新活動";var h2=document.querySelector(".promo h2");if(h2)h2.textContent="最新活動";
+document.querySelectorAll(".promo-cell,.promo-extra").forEach(function(el){el.addEventListener("click",function(){window.open("https://line.me/R/oaMessage/@jfd3341c/?"+encodeURIComponent("活動"),"_blank")})});
+}).catch(()=>{})</script><script>fetch("/api/settings").then(r=>r.json()).then(d=>{if(d.accepting===false){document.querySelectorAll(".line-book").forEach(a=>{a.textContent=a.textContent.replace(/LINE 預約|官方 LINE 預約/g,"暫停接客");a.removeAttribute("href");a.style.opacity=".55";a.style.pointerEvents="none";a.setAttribute("aria-disabled","true")})}}).catch(()=>{})</script>
 </body>
 </html>
