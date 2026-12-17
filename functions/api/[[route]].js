@@ -78,11 +78,17 @@ function bubble(title,sub,bodyContents,footerContents,opts={}){
 }
 const flex = (alt,bubbles) => ({type:"flex",altText:alt,contents:Array.isArray(bubbles)?{type:"carousel",contents:bubbles}:bubbles});
 const sep = () => ({type:"separator",margin:"md",color:LC.line});
+// 切換分頁列：卡片做小，但內容不刪剪——靠切換把全部選項分頁呈現，選中金底、未選淺底
+const tabRow = tabs => ({type:"box",layout:"horizontal",spacing:"xs",contents:tabs.map(t=>btn(t.label,t.data,t.active?"primary":"secondary"))});
+const pageNav = (page,pages,makeData) => pages<=1?null:{type:"box",layout:"horizontal",spacing:"xs",contents:[
+  page>0?btn("‹ 上一頁",makeData(page-1),"secondary"):{type:"box",layout:"vertical",justifyContent:"center",flex:1,contents:[txt("‹ 上一頁",{size:"sm",color:LC.line,align:"center"})]},
+  {type:"box",layout:"vertical",justifyContent:"center",flex:1,contents:[txt("第 "+(page+1)+" / "+pages+" 頁",{size:"xs",color:LC.sub,align:"center"})]},
+  page<pages-1?btn("下一頁 ›",makeData(page+1),"secondary"):{type:"box",layout:"vertical",justifyContent:"center",flex:1,contents:[txt("下一頁 ›",{size:"sm",color:LC.line,align:"center"})]}]};
 
 // 未來 14 天（與官網一致）：左右捲動兩頁（本週／下週），每格標剩餘時段
 // 剩餘數與官網同一 D1 即時計算：已被訂（待確認／已預約）與今天已過時間都扣除
 const BOOK_DAYS=14;
-async function dateCard(env,itemId){
+async function dateCard(env,itemId,page=0){
   let picked=null; if(itemId&&env&&env.DB){try{picked=await env.DB.prepare("SELECT id,code,name,price FROM items WHERE id=? AND active=1").bind(itemId).first()}catch(e){}}
   const cfg=await bookingConfig(env), allSlots=slotList(cfg);
   const now=taipeiNow(), today=fmtDate(now), nowMin=now.getHours()*60+now.getMinutes();
@@ -95,20 +101,22 @@ async function dateCard(env,itemId){
     for(const r of results) bookedSet.add(r.slot_date+" "+r.slot_time);
   }
   const total=picked?3:4;
-  const pages=[["本週","今天起 7 天"],["下週","再往後 7 天"]].map(([title,sub],page)=>{
-    const cells=[];
-    for(let i=page*7;i<page*7+7;i++){
-      const d=new Date(now); d.setDate(now.getDate()+i); const ds=fmtDate(d);
-      const remain=dayClosed(cfg,ds)?0:allSlots.filter(t=>!slotBlocked(cfg,ds,t)&&!bookedSet.has(ds+" "+t)&&(i>0||mins(t)>nowMin)).length;
-      const short=i===0?"今天 "+(d.getMonth()+1)+"/"+d.getDate():i===1?"明天 "+(d.getMonth()+1)+"/"+d.getDate():dateLabel(ds);
-      cells.push(remain?btn(short+(remain<=5?" 剩"+remain:""),"a=slots&d="+ds+(picked?"&i="+picked.id:""), i===0?"primary":"secondary")
-        :{type:"box",layout:"vertical",justifyContent:"center",contents:[txt(short+" 已滿",{size:"sm",color:LC.sub,align:"center"})]});
-    }
-    const rows=[];
-    for(let i=0;i<cells.length;i+=2) rows.push({type:"box",layout:"horizontal",spacing:"xs",contents:cells.slice(i,i+2)});
-    return bubble("1/"+total+" 選日期",sub+" · "+cfg.open+"–"+cfg.close+(picked?"\n已選："+(picked.code?picked.code+" ":"")+picked.name+" "+money(picked.price):""),rows,null,{compact:true});
-  });
-  return flex("選擇預約日期（未來 14 天）",pages);
+  page=Math.min(1,Math.max(0,Number(page)||0));
+  const dayCell=i=>{
+    const d=new Date(now); d.setDate(now.getDate()+i); const ds=fmtDate(d);
+    const remain=dayClosed(cfg,ds)?0:allSlots.filter(t=>!slotBlocked(cfg,ds,t)&&!bookedSet.has(ds+" "+t)&&(i>0||mins(t)>nowMin)).length;
+    const short=i===0?"今天 "+(d.getMonth()+1)+"/"+d.getDate():i===1?"明天 "+(d.getMonth()+1)+"/"+d.getDate():dateLabel(ds);
+    return remain?btn(short+(remain<=5?" 剩"+remain:""),"a=slots&d="+ds+(picked?"&i="+picked.id:""), i===0?"primary":"secondary")
+      :{type:"box",layout:"vertical",justifyContent:"center",contents:[txt(short+" 已滿",{size:"sm",color:LC.sub,align:"center"})]};
+  };
+  const cells=[]; for(let i=page*7;i<page*7+7;i++) cells.push(dayCell(i));
+  const rows=[tabRow([
+    {label:"本週 7 天",data:"a=date&p=0"+(picked?"&i="+picked.id:""),active:page===0},
+    {label:"下週 7 天",data:"a=date&p=1"+(picked?"&i="+picked.id:""),active:page===1}])];
+  for(let i=0;i<cells.length;i+=2) rows.push({type:"box",layout:"horizontal",spacing:"xs",contents:cells.slice(i,i+2)});
+  return flex("選擇預約日期（未來 14 天）",bubble("1/"+total+" 選日期",
+    (page===0?"本週":"下週")+" · 共 14 天可切換 · "+cfg.open+"–"+cfg.close+(picked?"\n已選："+(picked.code?picked.code+" ":"")+picked.name+" "+money(picked.price):""),
+    rows,null,{compact:true}));
 }
 function validBookDate(ds){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(ds||"")) return false;
@@ -116,7 +124,9 @@ function validBookDate(ds){
   const end=new Date(now); end.setDate(now.getDate()+BOOK_DAYS-1);
   return ds>=today && ds<=fmtDate(end);
 }
-async function slotsCard(env,ds,itemId){
+const PERIODS=[["上午",0,720],["下午",720,1080],["晚上",1080,1440]];
+const periodOf=t=>Math.max(0,PERIODS.findIndex(([,lo,hi])=>mins(t)>=lo&&mins(t)<hi));
+async function slotsCard(env,ds,itemId,period,page=0){
   if(!validBookDate(ds)) return dateCard(env,itemId);
   const cfg=await bookingConfig(env);
   const {results}=await env.DB.prepare("SELECT slot_time FROM orders WHERE slot_date=? AND status IN ('待確認','已預約')").bind(ds).all();
@@ -125,14 +135,21 @@ async function slotsCard(env,ds,itemId){
   const slots=[];
   for(const t of slotList(cfg)){ const m=mins(t);
     if(taken.has(t)||slotBlocked(cfg,ds,t)) continue; if(isToday && m<=nowMin) continue; slots.push(t); }
-  if(!slots.length) return flex("時段已滿",bubble(dateLabel(ds),"這天已滿，請換一天",[txt("已被預約的時段不會顯示。",{size:"xs",color:LC.sub})],[btn("換日期","a=date"+(itemId?"&i="+itemId:""))],{compact:true}));
-  const rows=[];
-  for(const [label,lo,hi] of [["上午",0,720],["下午",720,1080],["晚上",1080,1440]]){
-    const g=slots.filter(t=>mins(t)>=lo&&mins(t)<hi); if(!g.length) continue;
-    rows.push(txt(label,{size:"xs",color:LC.gold,weight:"bold",margin:"sm"}));
-    for(let i=0;i<g.length;i+=4) rows.push({type:"box",layout:"horizontal",spacing:"xs",contents:g.slice(i,i+4).map(t=>btn(t,itemId?"a=confirm&d="+ds+"&t="+t+"&i="+itemId+"&s=3":"a=pick&d="+ds+"&t="+t,"secondary"))});
-  }
-  return flex("選擇預約時段",bubble("2/"+(itemId?3:4)+" 選時間 · "+dateLabel(ds),"點一個時間，已訂走的不顯示",rows,[btn("換日期","a=date"+(itemId?"&i="+itemId:""),"secondary")],{compact:true}));
+  const groups=PERIODS.map(([label,lo,hi])=>({label,times:slots.filter(t=>mins(t)>=lo&&mins(t)<hi)}));
+  let g=Number(period);
+  if(!Number.isInteger(g)||g<0||g>2) g=Math.max(0,groups.findIndex(x=>x.times.length));
+  const PER=12, times=groups[g].times, pages=Math.max(1,Math.ceil(times.length/PER));
+  page=Math.min(pages-1,Math.max(0,Number(page)||0));
+  const slotData=(gg,pp)=>"a=slots&d="+ds+(itemId?"&i="+itemId:"")+"&g="+gg+"&p="+pp;
+  const rows=[tabRow(groups.map((x,i)=>({label:x.label+" "+x.times.length,data:slotData(i,0),active:i===g})))];
+  if(!slots.length) rows.push(txt("這天已滿，請換一天。已被預約的時段不會顯示。",{size:"sm",color:LC.sub,align:"center",margin:"md"}));
+  else if(!times.length) rows.push(txt(groups[g].label+"已滿，點上面切換其他時段。",{size:"sm",color:LC.sub,align:"center",margin:"md"}));
+  else for(let i=page*PER;i<Math.min(times.length,(page+1)*PER);i+=4)
+    rows.push({type:"box",layout:"horizontal",spacing:"xs",contents:times.slice(i,i+4).map(t=>btn(t,itemId?"a=confirm&d="+ds+"&t="+t+"&i="+itemId+"&s=3":"a=pick&d="+ds+"&t="+t,"secondary"))});
+  const nav=pageNav(page,pages,pp=>slotData(g,pp)); if(nav) rows.push(nav);
+  return flex("選擇預約時段",bubble("2/"+(itemId?3:4)+" 選時間 · "+dateLabel(ds),
+    "共 "+slots.length+" 個時間可選，點上面切換上午／下午／晚上",rows,
+    [btn("換日期","a=date"+(itemId?"&i="+itemId:""),"secondary")],{compact:true}));
 }
 async function cats(env){
   const {results}=await env.DB.prepare("SELECT cat FROM items WHERE active=1 GROUP BY cat ORDER BY MIN(sort)").all();
@@ -143,22 +160,25 @@ async function catCard(env,ds,t){
   for(let i=0;i<cs.length;i+=2) rows.push({type:"box",layout:"horizontal",spacing:"xs",contents:cs.slice(i,i+2).map((c,j)=>btn(c.replace("全緯度","").replace("系列","").replace("搭配",""),"a=items&d="+ds+"&t="+t+"&c="+(i+j),"secondary"))});
   return flex("選擇服務分類",bubble("3/4 選項目",dateLabel(ds)+" "+t+" · 先選分類",rows,[btn("換時間","a=slots&d="+ds,"secondary")],{compact:true}));
 }
-// 舊卡相容：a=pick 不再左右滑 carousel（會亂跳），改分類格子一步一步選
-async function pickCard(env,ds,t){ return catCard(env,ds,t); }
-async function itemsCard(env,ds,t,ci){
-  const cs=await cats(env), cat=cs[Number(ci)]||cs[0];
+// 選項目：分類切換列＋分頁，單張小卡，全部項目都選得到、不左右滑
+const shortCat=c=>c.replace("全緯度","").replace("系列","").replace("搭配","");
+async function pickCard(env,ds,t){ return itemsCard(env,ds,t,0,0); }
+async function itemsCard(env,ds,t,ci,page=0){
+  const cs=await cats(env);
+  ci=Math.min(cs.length-1,Math.max(0,Number(ci)||0));
+  const cat=cs[ci];
   const {results}=await env.DB.prepare("SELECT id,code,name,price FROM items WHERE active=1 AND cat=? ORDER BY sort").bind(cat).all();
-  const bubbles=[];
-  for(let i=0;i<results.length;i+=6){
-    bubbles.push(bubble("3/4 · "+cat,dateLabel(ds)+" "+t+" · 同步價",
-      results.slice(i,i+6).map(it=>({type:"box",layout:"horizontal",spacing:"xs",alignItems:"center",contents:[
-        {type:"box",layout:"vertical",flex:4,contents:[txt((it.code?it.code+" ":"")+it.name,{size:"sm"}),txt(money(it.price),{size:"xs",weight:"bold",color:LC.gold})]},
-        {...btn("選","a=confirm&d="+ds+"&t="+t+"&i="+it.id+"&s=4"),flex:1}]})),
-      [{type:"box",layout:"horizontal",spacing:"xs",contents:[btn("換分類","a=pick&d="+ds+"&t="+t,"secondary"),btn("換時間","a=slots&d="+ds,"secondary")]}],
-      {compact:true}));
-  }
-  if(!bubbles.length) return catCard(env,ds,t);
-  return flex(cat+" 項目",bubbles.length===1?bubbles[0]:bubbles);
+  const PER=6, pages=Math.max(1,Math.ceil(results.length/PER));
+  page=Math.min(pages-1,Math.max(0,Number(page)||0));
+  const rows=[];
+  for(let i=0;i<cs.length;i+=3) rows.push(tabRow(cs.slice(i,i+3).map((c,j)=>({label:shortCat(c),data:"a=items&d="+ds+"&t="+t+"&c="+(i+j)+"&p=0",active:i+j===ci}))));
+  rows.push(...results.slice(page*PER,(page+1)*PER).map(it=>({type:"box",layout:"horizontal",spacing:"xs",alignItems:"center",contents:[
+    {type:"box",layout:"vertical",flex:4,contents:[txt((it.code?it.code+" ":"")+it.name,{size:"sm"}),txt(money(it.price),{size:"xs",weight:"bold",color:LC.gold})]},
+    {...btn("選","a=confirm&d="+ds+"&t="+t+"&i="+it.id+"&s=4"),flex:1}]})));
+  const nav=pageNav(page,pages,pp=>"a=items&d="+ds+"&t="+t+"&c="+ci+"&p="+pp); if(nav) rows.push(nav);
+  return flex(cat+" 項目",bubble("3/4 選項目 · "+shortCat(cat),
+    dateLabel(ds)+" "+t+" · 共 "+results.length+" 項，點上面切換分類",rows,
+    [btn("換時間","a=slots&d="+ds+"&g="+periodOf(t),"secondary")],{compact:true}));
 }
 
 // ===== 加入行事曆（Google 預填連結 + Apple .ics）=====
@@ -205,7 +225,7 @@ async function confirmCard(env,ds,t,id,total=4){
     row("日期",fullDateLabel(ds),true),row("時間",t,true),
     {type:"box",layout:"horizontal",contents:[txt("價格",{size:"sm",color:LC.sub,flex:2}),txt(money(it.price),{size:"md",weight:"bold",color:LC.gold,align:"end",flex:3})]}],
     [btn("確認送出預約","a=book&d="+ds+"&t="+t+"&i="+id),
-     {type:"box",layout:"horizontal",spacing:"xs",contents:[...(Number(total)===3?[]:[btn("換項目","a=pick&d="+ds+"&t="+t,"secondary")]),btn("換時間","a=slots&d="+ds+"&i="+id,"secondary")]}],
+     {type:"box",layout:"horizontal",spacing:"xs",contents:[...(Number(total)===3?[]:[btn("換項目","a=pick&d="+ds+"&t="+t,"secondary")]),btn("換時間","a=slots&d="+ds+"&i="+id+"&g="+periodOf(t),"secondary")]}],
     {compact:true}));
 }
 
@@ -271,17 +291,20 @@ async function bookFromLine(env,ds,t,id,userId){
   const result={itemText,ds,t,price:it.price,status:"待確認",orderId:oid};
   return [{type:"text",text:bookingResultText(result)},bookingResultCard(result)];
 }
-async function priceCard(env){
-  const cs=await cats(env), bubbles=[];
-  for(const cat of cs){
-    const {results}=await env.DB.prepare("SELECT code,name,price FROM items WHERE active=1 AND cat=? ORDER BY sort").bind(cat).all();
-    for(let i=0;i<results.length;i+=6){
-      bubbles.push(bubble(cat,"與官網同步價",results.slice(i,i+6).map(it=>
-        ({type:"box",layout:"horizontal",contents:[txt((it.code?it.code+" ":"")+it.name,{size:"sm",flex:3}),txt(money(it.price),{size:"sm",weight:"bold",color:LC.gold,align:"end",flex:2})]})),
-        [btn("線上預約","a=date")],{compact:true}));
-    }
-  }
-  return flex("果沐美學價目表",bubbles.slice(0,12));
+async function priceCard(env,ci,page=0){
+  const cs=await cats(env);
+  ci=Math.min(cs.length-1,Math.max(0,Number(ci)||0));
+  const cat=cs[ci];
+  const {results}=await env.DB.prepare("SELECT code,name,price FROM items WHERE active=1 AND cat=? ORDER BY sort").bind(cat).all();
+  const PER=6, pages=Math.max(1,Math.ceil(results.length/PER));
+  page=Math.min(pages-1,Math.max(0,Number(page)||0));
+  const rows=[];
+  for(let i=0;i<cs.length;i+=3) rows.push(tabRow(cs.slice(i,i+3).map((c,j)=>({label:shortCat(c),data:"a=price&c="+(i+j)+"&p=0",active:i+j===ci}))));
+  rows.push(...results.slice(page*PER,(page+1)*PER).map(it=>
+    ({type:"box",layout:"horizontal",contents:[txt((it.code?it.code+" ":"")+it.name,{size:"sm",flex:3}),txt(money(it.price),{size:"sm",weight:"bold",color:LC.gold,align:"end",flex:2})]})));
+  const nav=pageNav(page,pages,pp=>"a=price&c="+ci+"&p="+pp); if(nav) rows.push(nav);
+  return flex("果沐美學價目表",bubble("價目表 · "+shortCat(cat),"與官網同步價 · 共 "+results.length+" 項，點上面切換分類",rows,
+    [btn("線上預約","a=date")],{compact:true}));
 }
 async function promoCard(env){
   const promos=await listPromos(env,true);
@@ -384,13 +407,13 @@ async function handleLineEvent(env,ev){
   if(ev.type==="postback"){
     const p=new URLSearchParams(ev.postback.data||""), a=p.get("a"), d=p.get("d"), t=p.get("t");
     if(["date","slots","cat","items","pick","confirm","book"].includes(a)&&!(await isAccepting(env))) return lineReply(env,ev.replyToken,pausedCard());
-    if(a==="date") return lineReply(env,ev.replyToken,await dateCard(env,p.get("i")));
-    if(a==="slots"&&d) return lineReply(env,ev.replyToken,await slotsCard(env,d,p.get("i")));
+    if(a==="date") return lineReply(env,ev.replyToken,await dateCard(env,p.get("i"),p.get("p")));
+    if(a==="slots"&&d) return lineReply(env,ev.replyToken,await slotsCard(env,d,p.get("i"),p.get("g"),p.get("p")));
     if(a==="cat"&&d&&t) return lineReply(env,ev.replyToken,await catCard(env,d,t));
     if(a==="pick"&&d&&t) return lineReply(env,ev.replyToken,await pickCard(env,d,t));
-    if(a==="items"&&d&&t) return lineReply(env,ev.replyToken,await itemsCard(env,d,t,p.get("c")));
+    if(a==="items"&&d&&t) return lineReply(env,ev.replyToken,await itemsCard(env,d,t,p.get("c"),p.get("p")));
     if(a==="confirm"&&d&&t) return lineReply(env,ev.replyToken,await confirmCard(env,d,t,p.get("i"),Number(p.get("s"))===3?3:4));
-    if(a==="price") return lineReply(env,ev.replyToken,await priceCard(env));
+    if(a==="price") return lineReply(env,ev.replyToken,await priceCard(env,p.get("c"),p.get("p")));
     if(a==="promo") return lineReply(env,ev.replyToken,await promoCard(env));
     if(a==="info") return lineReply(env,ev.replyToken,infoCard());
     if(a==="menu") return lineReply(env,ev.replyToken,menuCard());
