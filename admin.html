@@ -452,14 +452,14 @@ $("changePw").onclick=async()=>{if($("newPw").value!==$("newPw2").value){alert("
 
 /* ---- PWA + 新訂單通知 ---- */
 let swReg=null,deferredInstall=null;
-if("serviceWorker" in navigator)navigator.serviceWorker.register("/admin-sw.js").then(r=>swReg=r).catch(()=>{});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("/admin-sw.js",{updateViaCache:"none"}).then(r=>{swReg=r;return r.update()}).catch(()=>{});
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;$("installBtn").hidden=false});
 $("installBtn").onclick=async()=>{if(deferredInstall){deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;$("installBtn").hidden=true}};
 let soundOn=localStorage.getItem("guomu-sound")!=="off";
 const paintSound=()=>$("soundBtn").textContent="聲音："+(soundOn?"開":"關");paintSound();
 $("soundBtn").onclick=()=>{soundOn=!soundOn;localStorage.setItem("guomu-sound",soundOn?"on":"off");paintSound();if(soundOn)beep()};
 function beep(){if(!soundOn)return;try{const ctx=new(window.AudioContext||window.webkitAudioContext)();[880,1174].forEach((f,i)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;o.connect(g);g.connect(ctx.destination);g.gain.setValueAtTime(.12,ctx.currentTime+i*.16);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+i*.16+.35);o.start(ctx.currentTime+i*.16);o.stop(ctx.currentTime+i*.16+.4)})}catch(e){}}
-let pushSynced=false;
+let pushSynced=false,pushError="";
 const urlB64ToBytes=b64=>{const pad="=".repeat((4-b64.length%4)%4);const raw=atob((b64+pad).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(raw,c=>c.charCodeAt(0))};
 async function currentSub(){try{const reg=swReg||await navigator.serviceWorker.ready;return await reg.pushManager.getSubscription()}catch(e){return null}}
 async function paintNotify(){const sub=("Notification" in window&&Notification.permission==="granted")?await currentSub():null;
@@ -480,8 +480,8 @@ async function ensurePush(force){
    if(!cur||cur.length!==want.length||cur.some((v,i)=>v!==want[i])){await sub.unsubscribe().catch(()=>{});sub=null}}
   if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlB64ToBytes(publicKey)});
   await api("/api/admin/push/subscribe",{method:"POST",body:JSON.stringify(sub.toJSON())});
-  pushSynced=true;paintNotify();return true;
- }catch(e){return false}
+  pushSynced=true;pushError="";paintNotify();return true;
+ }catch(e){pushError=(e&&e.name?e.name+"：":"")+(e&&e.message||e||"未知錯誤");return false}
 }
 $("notifyBtn").onclick=async()=>{
  if(!("Notification" in window)||!("serviceWorker" in navigator)||!("PushManager" in window)){alert("這個瀏覽器不支援 APP 推播。iPhone 請先用 Safari 加入主畫面，再從主畫面「預約管理」圖示打開，按開啟通知。");return}
@@ -489,10 +489,11 @@ $("notifyBtn").onclick=async()=>{
  if(Notification.permission!=="granted")await Notification.requestPermission();
  if(Notification.permission!=="granted"){alert("通知被拒絕，請到手機設定允許「預約管理」通知");paintNotify();return}
  const ok=await ensurePush(true);
- if(!ok){alert("APP 推播訂閱失敗，請確認已從主畫面圖示打開後台，再按一次開啟通知");return}
+ if(!ok){alert("APP 推播訂閱失敗："+(pushError||"未知錯誤")+"。請確認已從主畫面「預約管理」圖示打開後台，再按一次開啟通知");return}
  try{const r=await api("/api/admin/push/test",{method:"POST",body:"{}"});
-  if(!r.sent)showNotify("預約管理","通知開啟成功，新預約進來會跳出來提醒妳。");
- }catch(e){showNotify("預約管理","通知開啟成功，新預約進來會跳出來提醒妳。")}
+  if(r.sent>0)alert("伺服器已送出測試推播（"+r.sent+"/"+r.total+" 台）。請看手機上方有沒有跳「預約管理｜通知測試」；沒跳請截圖這個畫面。");
+  else alert("測試推播沒有送出：伺服器目前訂閱 "+(r.total||0)+" 台"+(r.statuses&&r.statuses.length?"，狀態 "+r.statuses.map(x=>x.status||x.error||"失敗").join("、"):"")+"。請截圖這個畫面。");
+ }catch(e){alert("測試推播失敗："+e.message+"。請截圖這個畫面。")}
  paintNotify()};
 function showNotify(title,body){const opt={body,icon:"/icons/icon-192.png",badge:"/icons/icon-192.png",tag:"guomu-order",renotify:true};
  if(swReg&&swReg.showNotification)swReg.showNotification(title,opt).catch(()=>{try{new Notification(title,opt)}catch(e){}});

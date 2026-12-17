@@ -1,5 +1,5 @@
 // 果沐預約管理 PWA service worker：只處理後台，官網與 API 不攔截快取
-const CACHE = "guomu-admin-v2";
+const CACHE = "guomu-admin-v3";
 const ASSETS = ["/admin.html", "/admin-manifest.json", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
