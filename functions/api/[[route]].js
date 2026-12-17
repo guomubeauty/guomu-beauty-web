@@ -151,7 +151,8 @@ const SHOP_NAME="果沐美學", SHOP_PHONE="0981-878-909";
 function bookingResultCard(o){
   const confirmed=o.status==="已預約";
   const d=new Date(o.ds+"T12:00:00");
-  const when=d.getFullYear()+"/"+(d.getMonth()+1)+"/"+d.getDate()+"（"+WD[d.getDay()]+"）"+o.t;
+  const hasTime=/^\d{2}:\d{2}$/.test(o.t||"");
+  const when=d.getFullYear()+"/"+(d.getMonth()+1)+"/"+d.getDate()+"（"+WD[d.getDay()]+"）"+(hasTime?o.t:"待回覆確認時間");
   const pair=(a,b)=>({type:"box",layout:"horizontal",spacing:"xs",contents:[a,b]});
   return flex((confirmed?"預約成功":"預約已送出")+"｜"+fullDateLabel(o.ds)+" "+o.t+" "+o.itemText,
     bubble(confirmed?"預約成功":"預約已送出",
@@ -165,7 +166,7 @@ function bookingResultCard(o){
       txt(SHOP_NAME+"｜"+SHOP_PHONE,{size:"xs",color:LC.sub}),
       txt("苗栗縣竹南鎮大埔里科專五路 303 號",{size:"xs",color:LC.sub}),
       txt("請提前 5–10 分鐘到店；改期／取消請傳 LINE 告知。",{size:"xs",color:LC.rose,margin:"sm"})],
-      [pair(uriBtn("Google 行事曆",googleCalendarUrl(o),"secondary"),uriBtn("Apple 行事曆",icsUrl(o),"secondary")),
+      [...(hasTime?[pair(uriBtn("Google 行事曆",googleCalendarUrl(o),"secondary"),uriBtn("Apple 行事曆",icsUrl(o),"secondary"))]:[]),
        pair(uriBtn("Google 導航",GOOGLE_NAV),uriBtn("撥打電話","tel:+886981878909","secondary")),
        pair(btn("看價目表","a=price","secondary"),uriBtn("再預約",BOOKING_URI,"secondary"))],
       {compact:true}));
@@ -173,7 +174,7 @@ function bookingResultCard(o){
 function bookingResultText(o){
   const confirmed=o.status==="已預約";
   return (confirmed?"預約成功，店家已確認":"預約已送出，待店家確認")+"\n"
-    +"客人："+(o.customerName||"LINE 客人")+"\n日期："+fullDateLabel(o.ds)+" "+o.t+"\n項目："+o.itemText+"\n"
+    +"客人："+(o.customerName||"LINE 客人")+"\n日期："+fullDateLabel(o.ds)+" "+(/^\d{2}:\d{2}$/.test(o.t||"")?o.t:"待回覆確認時間")+"\n項目："+o.itemText+"\n"
     +"金額："+(o.price==null||Number(o.price)===0?"店家確認":money(o.price))+"\n"
     +SHOP_NAME+"｜苗栗縣竹南鎮大埔里科專五路 303 號｜"+SHOP_PHONE+"\n"
     +"請提前 5–10 分鐘到店；如需改期或取消，請直接在官方 LINE 傳訊息告知我們。";
@@ -387,6 +388,24 @@ async function handleLineEvent(env,ev){
   }
   if(ev.type==="message" && ev.message.type==="text"){
     const s=String(ev.message.text||"").trim();
+    const oidMatch=s.match(/訂單編號：([A-Za-z0-9_-]+)/);
+    if(oidMatch&&userId){
+      const ord=await env.DB.prepare("SELECT id,customer,item,amount,slot_date,slot_time,status,note FROM orders WHERE id=?").bind(oidMatch[1]).first();
+      if(ord){
+        let displayName="";
+        const tk=await getLineAccessToken(env);
+        if(tk){try{const pr=await fetch("https://api.line.me/v2/bot/profile/"+userId,{headers:{authorization:"Bearer "+tk}});
+          if(pr.ok){const pj=await pr.json();displayName=String(pj.displayName||"").slice(0,50)}}catch(e){}}
+        const custName=displayName||(ord.customer&&ord.customer!=="LINE 客人"?ord.customer:"LINE 客人");
+        let note=String(ord.note||"");
+        if(!lineUserIdFromNote(note))note=(note?note+"；":"")+"來源：官方 LINE；LINE userId："+userId;
+        await env.DB.prepare("UPDATE orders SET customer=?,note=? WHERE id=?").bind(custName,note,ord.id).run();
+        if(custName!=="LINE 客人"){const ex=await env.DB.prepare("SELECT id FROM customers WHERE name=?").bind(custName).first();
+          if(!ex)await env.DB.prepare("INSERT INTO customers (id,name,phone,note) VALUES (?,?,?,?)").bind(uid(),custName,"","由官方 LINE 預約自動建立").run();}
+        const result={customerName:custName,itemText:ord.item,ds:ord.slot_date,t:ord.slot_time,price:ord.amount,status:ord.status==="已預約"?"已預約":"待確認",orderId:ord.id};
+        return lineReply(env,ev.replyToken,[{type:"text",text:bookingResultText(result)},bookingResultCard(result)]);
+      }
+    }
     if(/取消|改期|更改|不要了/.test(s)) return lineReply(env,ev.replyToken,[{type:"text",text:"改期或取消請直接在這裡告訴我們原本的日期時間，Uc 會親自幫妳處理，不用重新預約。"},menuCard()]);
     if(/預約|線上預約|訂位/.test(s)){
       if(!(await isAccepting(env))) return lineReply(env,ev.replyToken,pausedCard());
@@ -479,6 +498,7 @@ export async function onRequest({ request, env, params }) {
       if (b.date2 && b.time2) noteParts.push("第二志願：" + clean(b.date2, 10) + " " + clean(b.time2, 5));
       if (phone) noteParts.push("電話：" + phone);
       if (b.note) noteParts.push(clean(b.note, 300));
+      if (b.lineUserId && !/LINE userId：/.test(b.note||"")) noteParts.push("LINE userId：" + clean(b.lineUserId, 80));
       noteParts.push("來源：" + (b.source === "line" ? "官方 LINE" : "官網"));
       const id = uid();
       await env.DB.prepare(
