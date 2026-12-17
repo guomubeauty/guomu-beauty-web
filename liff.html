@@ -170,7 +170,7 @@ $('send').onclick=async()=>{
  const guestName=($('guestName').value||'').trim()||profile?.displayName||'';
  if(!guestName){alert('請先填您的名字，業主才知道是誰預約');$('guestName').focus();return}
  $('send').disabled=true;$('send').textContent='送出中…';
- const note=[profile?('LINE userId：'+profile.userId):'',selPromo?('優惠活動：'+selPromo.title+(selPromo.big?' '+selPromo.big:'')):''].filter(Boolean).join('；');
+ const note=[selPromo?('優惠活動：'+selPromo.title+(selPromo.big?' '+selPromo.big:'')):''].filter(Boolean).join('；');
  try{
   const r=await fetch('/api/bookings',{method:'POST',headers:{'content-type':'application/json'},
    body:JSON.stringify({date,dateOnly:true,itemIds:[selItem.id],
@@ -180,7 +180,7 @@ $('send').onclick=async()=>{
   // 把訂單編號送回官方 LINE 聊天室：後端用訊息事件拿到正確的客人識別碼與名字綁定訂單，
   // 之後業主勾「已預約」才能推播回傳（LIFF 與官方帳號不同 provider，識別碼不能直接推播）
   let linked=false;if(window.liff&&liff.isInClient()&&rd.id){try{await liff.sendMessages([{type:'text',text:'預約已送出｜訂單編號：'+rd.id+'｜'+guestName+'｜'+fullDate(date)+'｜'+selItem.name}]);linked=true}catch(e){}}
-  if(!linked&&rd.id)$('doneText').dataset.extra='請回到官方 LINE 傳送：訂單編號：'+rd.id+'，業主確認後才能回傳給您。';
+  if(!linked&&rd.id){$('doneText').dataset.extra='請點下面按鈕，把訂單編號傳回官方 LINE，業主確認後才能回傳給您。';const a=document.createElement('a');a.textContent='傳訂單編號回官方 LINE';a.href='https://line.me/R/oaMessage/@jfd3341c/?'+encodeURIComponent('預約已送出｜訂單編號：'+rd.id+'｜'+guestName+'｜'+fullDate(date)+'｜'+selItem.name);a.style.cssText='display:block;margin-top:10px;padding:10px;border-radius:8px;background:linear-gradient(120deg,#b08d68,#c9a87c);color:#fff;font-weight:800;text-decoration:none';$('done').querySelector('.msg').appendChild(a)}
   $('itemSec').classList.add('hidden');$('bar').classList.add('hidden');$('steps').classList.add('hidden');
   $('done').classList.remove('hidden');
   $('doneText').textContent=fullDate(date)+'｜'+selItem.name+'｜'+money(selItem.price)+(selPromo?'｜優惠：'+selPromo.title:'')+($('doneText').dataset.extra?'\n'+$('doneText').dataset.extra:'');
