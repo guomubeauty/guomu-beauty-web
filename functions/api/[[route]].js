@@ -41,6 +41,9 @@ async function checkAuth(request, env) {
   return sig === (await hmac(hash + (env.SESSION_SECRET || ""), exp));
 }
 
+async function getSetting(env,key,fallback=null){try{const r=await env.DB.prepare("SELECT value FROM settings WHERE key=?").bind(key).first();return r?r.value:fallback}catch{return fallback}}
+async function isAccepting(env){return (await getSetting(env,"accepting","on"))!=="off"}
+function pausedCard(){return flex("暫停接客",bubble("暫停接客","Uc 目前忙碌中，暫停接受新預約",[txt("請稍後再來，或先看價目與店家資訊。",{size:"sm",color:LC.sub})],[msgBtn("看價目表","價目"),msgBtn("店家資訊","資訊")]))}
 // ===== LINE Messaging API 原生卡片（與官網同一 D1 同步）=====
 // 預約：日期卡→時段卡（扣已訂）→分類→項目（D1 價格）→確認卡→寫入訂單待確認
 // 價目/活動/資訊：Flex 卡直接在 LINE 聊天頁呈現，不跳官網
@@ -147,6 +150,7 @@ async function confirmCard(env,ds,t,id){
     [btn("確認送出預約","a=book&d="+ds+"&t="+t+"&i="+id),btn("換項目","a=cat&d="+ds+"&t="+t,"secondary"),btn("換時間","a=slots&d="+ds,"secondary")]));
 }
 async function bookFromLine(env,ds,t,id,userId){
+  if(!(await isAccepting(env))) return [pausedCard()];
   const taken=await env.DB.prepare("SELECT id FROM orders WHERE slot_date=? AND slot_time=? AND status IN ('待確認','已預約')").bind(ds,t).first();
   if(taken){ const c=await slotsCard(env,ds); return [{type:"text",text:"這個時段剛被預約走了，請換一個時間。"},c]; }
   const it=await env.DB.prepare("SELECT id,code,name,price FROM items WHERE id=? AND active=1").bind(id).first();
@@ -257,6 +261,7 @@ async function handleLineEvent(env,ev){
   if(ev.type==="follow") return lineReply(env,ev.replyToken,[{type:"text",text:"歡迎加入果沐美學🥑\n點下面直接預約、看價目，店家確認後會在這裡回覆妳。"},menuCard()]);
   if(ev.type==="postback"){
     const p=new URLSearchParams(ev.postback.data||""), a=p.get("a"), d=p.get("d"), t=p.get("t");
+    if(["date","slots","cat","items","confirm","book"].includes(a)&&!(await isAccepting(env))) return lineReply(env,ev.replyToken,pausedCard());
     if(a==="date") return lineReply(env,ev.replyToken,await dateCard(env));
     if(a==="slots"&&d) return lineReply(env,ev.replyToken,await slotsCard(env,d));
     if(a==="cat"&&d&&t) return lineReply(env,ev.replyToken,await catCard(env,d,t));
@@ -267,14 +272,14 @@ async function handleLineEvent(env,ev){
   }
   if(ev.type==="message" && ev.message.type==="text"){
     const s=String(ev.message.text||"").trim();
-    if(/預約|線上預約|訂位/.test(s)) return lineReply(env,ev.replyToken,await dateCard(env));
+    if(/預約|線上預約|訂位/.test(s)) return lineReply(env,ev.replyToken,(await isAccepting(env))?await dateCard(env):pausedCard());
     if(/價目|價格|菜單|多少錢/.test(s)) return lineReply(env,ev.replyToken,await priceCard(env));
     if(/活動|優惠|折扣/.test(s)) return lineReply(env,ev.replyToken,promoCard());
     if(/資訊|地址|電話|營業|在哪/.test(s)) return lineReply(env,ev.replyToken,infoCard());
     return lineReply(env,ev.replyToken,menuCard());
   }
 }
-export const _lineTest = { dateCard, slotsCard, catCard, itemsCard, confirmCard, bookFromLine, priceCard, promoCard, infoCard, menuCard, verifyLineSignature, handleLineEvent, getLineAccessToken, lineReply,
+export const _lineTest = { dateCard, slotsCard, catCard, itemsCard, confirmCard, bookFromLine, priceCard, promoCard, infoCard, menuCard, pausedCard, isAccepting, verifyLineSignature, handleLineEvent, getLineAccessToken, lineReply,
   _resetTokenCache(){ _lineTokenCache=null; _lineTokenPromise=null; } };
 
 const uid = () => "x" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -297,12 +302,14 @@ export async function onRequest({ request, env, params }) {
       const { results } = await env.DB.prepare("SELECT id,cat,code,name,price,desc,active,sort FROM items ORDER BY sort").all();
       return json({ items: results.map(r => ({ ...r, active: !!r.active })) });
     }
+    if (route === "settings" && method === "GET") return json({accepting:await isAccepting(env)});
     if (route === "slots" && method === "GET") {
       const { results } = await env.DB.prepare(
         "SELECT slot_date AS date, slot_time AS time FROM orders WHERE status IN ('待確認','已預約') AND slot_date >= date('now','+8 hours')").all();
       return json({ booked: results });
     }
     if (route === "bookings" && method === "POST") {
+      if(!(await isAccepting(env))) return json({error:"paused",message:"暫停接客"},403);
       const b = await request.json();
       const date = clean(b.date, 10), time = clean(b.time, 5);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return json({ error: "日期時間不正確" }, 400);
@@ -366,8 +373,29 @@ export async function onRequest({ request, env, params }) {
           .map(r => ({ ...r, active: !!r.active }));
         const customers = (await env.DB.prepare("SELECT id,name,phone,note FROM customers").all()).results;
         const orders = (await env.DB.prepare(
-          "SELECT id,customer,item,amount,when_at AS \"when\",status,note FROM orders ORDER BY when_at DESC").all()).results;
-        return json({ items, customers, orders });
+          "SELECT id,customer,item,amount,when_at AS \"when\",slot_date,slot_time,phone,status,note,created_at FROM orders ORDER BY when_at ASC").all()).results;
+        return json({ items, customers, orders, accepting: await isAccepting(env) });
+      }
+      if (route === "admin/settings" && method === "GET") return json({accepting:await isAccepting(env)});
+      if (route === "admin/settings" && method === "PUT") {
+        const b=await request.json(); const val=b.accepting?"on":"off";
+        await env.DB.prepare("INSERT INTO settings (key,value) VALUES ('accepting',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(val).run();
+        return json({ok:true,accepting:val==="on"});
+      }
+      if (route === "admin/items" && (method === "POST" || method === "PUT")) {
+        const i=await request.json(); const id=clean(i.id,40)||uid();
+        if(!clean(i.name,80)) return json({error:"項目名稱必填"},400);
+        await env.DB.prepare("INSERT INTO items (id,cat,code,name,price,desc,active,sort) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET cat=excluded.cat,code=excluded.code,name=excluded.name,price=excluded.price,desc=excluded.desc,active=excluded.active,sort=excluded.sort")
+        .bind(id,clean(i.cat,60)||"其他",clean(i.code,20),clean(i.name,80),i.price===null||i.price===""||i.price===undefined?null:Number(i.price),clean(i.desc,200),i.active===false||i.active===0?0:1,Number(i.sort)||99).run();
+        return json({ok:true,id});
+      }
+      if (route.startsWith("admin/items/") && method === "DELETE") {
+        await env.DB.prepare("DELETE FROM items WHERE id=?").bind(clean(route.slice(12),40)).run(); return json({ok:true});
+      }
+      if (route.startsWith("admin/orders/") && method === "PUT") {
+        const b=await request.json(); const st=clean(b.status,10);
+        if(!["待確認","已預約","已完成","取消"].includes(st)) return json({error:"狀態不正確"},400);
+        await env.DB.prepare("UPDATE orders SET status=? WHERE id=?").bind(st,clean(route.slice(13),40)).run(); return json({ok:true,status:st});
       }
       if (route === "admin/state" && method === "PUT") {
         const s = await request.json();
