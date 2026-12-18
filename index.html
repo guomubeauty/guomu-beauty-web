@@ -119,24 +119,10 @@ section{padding:clamp(56px,9cqw,104px) 0 0}
 
 /* ── 預約 ── */
 .book{border-radius:34px;background:linear-gradient(160deg,rgba(255,253,249,.9),rgba(241,231,211,.75));backdrop-filter:blur(14px);box-shadow:inset 0 0 0 1px var(--champ),0 30px 70px rgba(169,143,99,.24);padding:clamp(28px,5.5cqw,52px)}
-.book .step{margin-top:30px}
-.book .step:first-of-type{margin-top:8px}
-.book .step>h3{font-size:13px;font-weight:500;letter-spacing:.3em;color:var(--champ-d);margin-bottom:16px}
-.chips{display:flex;flex-wrap:wrap;gap:10px}
-.chip{min-height:44px;padding:0 20px;border-radius:999px;background:#fffdf9;box-shadow:inset 0 0 0 1px var(--line);font-size:14px;letter-spacing:.08em;color:var(--ink2);transition:all .45s cubic-bezier(.22,1,.36,1)}
-.chip:hover{transform:translateY(-2px)}
-.chip.on{background:linear-gradient(135deg,#fdfaf3,#e3d5ba);color:var(--ink);box-shadow:inset 0 0 0 1px var(--champ-d),0 10px 24px rgba(169,143,99,.3)}
-.dates{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
-@container (max-width:620px){.dates{grid-template-columns:repeat(4,1fr)}}
-.date-btn{min-height:58px;border-radius:18px;background:#fffdf9;box-shadow:inset 0 0 0 1px var(--line);color:var(--ink2);transition:all .45s cubic-bezier(.22,1,.36,1);padding:8px 2px}
-.date-btn b{display:block;font-family:"Cormorant Garamond",serif;font-size:20px;font-weight:600;color:var(--ink)}
-.date-btn span{font-size:11px;letter-spacing:.14em}
-.date-btn:hover{transform:translateY(-2px)}
-.date-btn.on{background:linear-gradient(160deg,#fdfaf3,#e3d5ba);box-shadow:inset 0 0 0 1px var(--champ-d),0 12px 26px rgba(169,143,99,.32)}
-.book-summary{margin-top:32px;padding-top:24px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:18px;justify-content:space-between}
-.book-summary p{font-size:14.5px;font-weight:300;line-height:1.9;color:var(--ink2)}
-.book-summary p b{color:var(--ink);font-weight:500}
-
+.book-invite{text-align:center}
+.book-lead{font-family:"Noto Serif TC",serif;font-size:clamp(22px,4cqw,32px);letter-spacing:.18em;text-indent:.18em}
+.book-text{margin:18px auto 30px;max-width:34em;font-size:15px;font-weight:300;line-height:2;color:var(--ink2)}
+.book-id{margin-top:18px;font-size:12.5px;letter-spacing:.24em;text-indent:.24em;color:var(--champ-d)}
 /* ── 頁尾（淺色，無黑色） ── */
 .promo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}.promo-cell{border-radius:26px;background:var(--glass);box-shadow:inset 0 0 0 1px var(--line);padding:28px}.promo-cell h3{font-family:"Noto Serif TC",serif;letter-spacing:.08em}.promo-cell .big{font-family:"Noto Serif TC",serif;font-size:30px;color:var(--champ-d);margin:10px 0}.promo-cell p{font-weight:300;line-height:1.9;color:var(--ink2)}.promo-cell small{display:block;margin-top:10px;color:var(--plat-d);letter-spacing:.14em}
 footer{margin-top:clamp(64px,10cqw,110px);padding:clamp(48px,8cqw,80px) 0 calc(clamp(40px,7cqw,64px) + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));text-align:center;background:linear-gradient(180deg,transparent,rgba(233,221,199,.65));border-top:1px solid var(--line)}
@@ -169,7 +155,7 @@ footer .fine{margin-top:34px;font-size:11.5px;font-weight:300;letter-spacing:.2e
       <p class="sub">科技保養 × 精準管理 × 美麗日常</p>
       <p class="lead">像清晨第一滴露落在肌膚上——透亮、安靜、剛剛好。RICA 熱蠟除毛、科技皮膚管理、奈米霧唇與科技育髮，在竹南大埔，一次只專心照顧一位妳。</p>
       <div class="hero-cta">
-        <a class="btn btn-solid magnetic" href="#book">預約諮詢</a>
+        <a class="btn btn-solid magnetic line-book" href="https://page.line.me/jfd3341c" target="_blank" rel="noopener">官方 LINE 預約</a>
         <a class="btn btn-ghost magnetic" href="#services">看服務與價格</a>
       </div>
       <p class="scroll-hint">scroll<i></i></p>
@@ -197,13 +183,11 @@ footer .fine{margin-top:34px;font-size:11.5px;font-weight:300;letter-spacing:.2e
 
     <section id="book">
       <div class="sec-head rv"><span class="no">04</span><h2>預約</h2><span class="en">Reservation</span></div>
-      <div class="book">
-        <div class="step"><h3>一、希望的日期</h3><div class="dates" id="bookDates"></div>
-        <div class="step"><h3>二、想做的項目</h3><div class="chips" id="bookChips"></div></div></div>
-        <div class="book-summary">
-          <p id="bookSummary">選好項目與日期，按下按鈕就會帶著內容打開官方 LINE，送出後由店家回覆確認時段。</p>
-          <a class="btn btn-solid magnetic" id="bookBtn" href="#" target="_blank" rel="noopener">用 LINE 送出預約</a>
-        </div>
+      <div class="book book-invite">
+        <p class="book-lead">預約全部在官方 LINE 完成</p>
+        <p class="book-text">項目、日期與時間都在官方 LINE 裡選，店家會在 LINE 回覆確認。點下方按鈕，直接開啟官方 LINE。</p>
+        <a class="btn btn-solid magnetic line-book" href="https://page.line.me/jfd3341c" target="_blank" rel="noopener">開啟官方 LINE 預約</a>
+        <p class="book-id">官方 LINE @jfd3341c</p>
       </div>
     </section>
   </div>
@@ -223,13 +207,12 @@ footer .fine{margin-top:34px;font-size:11.5px;font-weight:300;letter-spacing:.2e
     </div>
   </footer>
 
-  <a class="fab" id="fab" href="#" target="_blank" rel="noopener"><span class="fd"></span>LINE 預約</a>
+  <a class="fab line-book" id="fab" href="https://page.line.me/jfd3341c" target="_blank" rel="noopener"><span class="fd"></span>LINE 預約</a>
 </main>
 </div>
 
 <script>
-var LINE_BASE='https://line.me/R/oaMessage/@jfd3341c/?';
-function lineUrl(t){return LINE_BASE+encodeURIComponent(t);}
+var LINE_URL='https://page.line.me/jfd3341c';
 
 /* ── 服務資料（店家價格表） ── */
 var SERVICES=[
@@ -269,53 +252,10 @@ function renderPanel(){
   var s=curSvc;
   var rows=s.rows.map(function(r){return '<div><span class="nm">'+r[0]+'</span><span class="dots"></span><span class="pr">'+r[1]+' <small>'+r[2]+'</small></span></div>';}).join('');
   panel.innerHTML='<h3>'+s.title+'</h3><p class="desc">'+s.desc+'</p><div class="price-rows">'+rows+'</div><p class="svc-note">'+s.note+'</p>'
-    +'<div class="svc-actions"><a class="btn btn-solid" target="_blank" rel="noopener" href="'+lineUrl('你好，我想預約果沐美學的「'+s.title+'」，想了解適合的時段。')+'">用 LINE 預約這項</a>'
-    +'<a class="btn btn-ghost" href="#book">選日期預約</a></div>';
+    +'<div class="svc-actions"><a class="btn btn-solid line-book" target="_blank" rel="noopener" href="'+LINE_URL+'">官方 LINE 預約</a></div>';
 }
 renderPanel();
 
-/* ── 預約：選項目＋日期 → LINE ── */
-var bookItems=['RICA 熱蠟除毛','科技皮膚管理','奈米霧唇','科技育髮','先諮詢再決定'];
-var selItem=null,selDate=null;
-var chipsEl=document.getElementById('bookChips'),datesEl=document.getElementById('bookDates');
-var summary=document.getElementById('bookSummary'),bookBtn=document.getElementById('bookBtn'),fab=document.getElementById('fab');
-bookItems.forEach(function(n){
-  var c=document.createElement('button');c.className='chip';c.textContent=n;
-  c.addEventListener('click',function(){
-    selItem=(selItem===n?null:n);
-    chipsEl.querySelectorAll('.chip').forEach(function(x){x.classList.toggle('on',x.textContent===selItem);});
-    updateBook();
-  });
-  chipsEl.appendChild(c);
-});
-var WD=['日','一','二','三','四','五','六'];
-for(var i=0;i<14;i++){
-  (function(off){
-    var d=new Date();d.setDate(d.getDate()+off);
-    var label=(d.getMonth()+1)+'/'+d.getDate()+'（週'+WD[d.getDay()]+'）';
-    var b=document.createElement('button');b.className='date-btn';
-    b.innerHTML='<b>'+d.getDate()+'</b><span>'+(d.getMonth()+1)+'月・週'+WD[d.getDay()]+'</span>';
-    b.addEventListener('click',function(){
-      selDate=(selDate===label?null:label);
-      datesEl.querySelectorAll('.date-btn').forEach(function(x,j){x.classList.toggle('on',j===off&&!!selDate);});
-      updateBook();
-    });
-    datesEl.appendChild(b);
-  })(i);
-}
-function updateBook(){
-  var t='你好，我想預約果沐美學';
-  if(selItem)t+='的「'+selItem+'」';
-  if(selDate)t+='，希望日期是 '+selDate;
-  t+='，請問有哪些時段可以安排？';
-  bookBtn.href=lineUrl(t);fab.href=lineUrl(t);
-  if(selItem||selDate){
-    summary.innerHTML='妳選的是 '+(selItem?'<b>'+selItem+'</b>':'<b>項目待定</b>')+(selDate?'，日期 <b>'+selDate+'</b>':'，日期還沒選')+'。送出後由店家回覆確認時段，才算預約完成。';
-  }else{
-    summary.textContent='選好項目與日期，按下按鈕就會帶著內容打開官方 LINE，送出後由店家回覆確認時段。';
-  }
-}
-updateBook();
 
 /* ── 捲動浮現 ── */
 var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}});},{threshold:.12});
@@ -381,24 +321,16 @@ fetch('/api/items').then(function(r){return r.json()}).then(function(d){
     var rows=items.filter(function(i){return CATMAP[s.id].indexOf(i.cat)>=0});
     if(rows.length)s.rows=rows.map(function(i){return [((i.code?i.code+' ':'')+i.name),fmtPrice(i.price),i.desc||'']});
   });
-  renderPanel();
-  // 預約項目改讀後台全部項目（選日期→選項目，不選時段，送官方 LINE 由業主回覆）
-  chipsEl.innerHTML='';
-  items.forEach(function(i){
-    var n=(i.code?i.code+' ':'')+i.name+'（'+fmtPrice(i.price)+'）';
-    var c=document.createElement('button');c.className='chip';c.textContent=n;
-    c.addEventListener('click',function(){selItem=(selItem===n?null:n);chipsEl.querySelectorAll('.chip').forEach(function(x){x.classList.toggle('on',x.textContent===selItem)});updateBook();});
-    chipsEl.appendChild(c);
-  });
+  renderPanel();applyAccepting();
 }).catch(function(){});
 fetch('/api/promos').then(function(r){return r.json()}).then(function(d){
   var ps=(d.promos||[]).filter(function(p){return p.active!==false});
   var g=document.getElementById('promoGrid');if(!g)return;
   g.innerHTML=ps.length?ps.map(function(p){return '<article class="promo-cell"><h3>'+esc(p.title)+'</h3>'+(p.big?'<p class="big">'+esc(p.big)+'</p>':'')+'<p>'+esc(p.content)+'</p>'+(p.month?'<small>'+esc(p.month.replace('-','年')+'月活動')+'</small>':'')+(p.image_text?'<small>'+esc(p.image_text)+'</small>':'')+'</article>'}).join(''):'<p class="svc-note">目前沒有進行中的活動，有新活動會在這裡公布。</p>';
 }).catch(function(){var g=document.getElementById('promoGrid');if(g)g.innerHTML='<p class="svc-note">活動內容請洽官方 LINE。</p>'});
-fetch('/api/settings').then(function(r){return r.json()}).then(function(d){
-  if(d.accepting===false){[bookBtn,fab].forEach(function(a){a.textContent='暫停接客';a.removeAttribute('href');a.style.opacity='.55';a.style.pointerEvents='none';a.setAttribute('aria-disabled','true')});}
-}).catch(function(){});
+var accepting=true;
+function applyAccepting(){if(accepting)return;document.querySelectorAll('.line-book').forEach(function(a){a.textContent='暫停接客';a.removeAttribute('href');a.style.opacity='.55';a.style.pointerEvents='none';a.setAttribute('aria-disabled','true')});}
+fetch('/api/settings').then(function(r){return r.json()}).then(function(d){if(d.accepting===false){accepting=false;applyAccepting();}}).catch(function(){});
 
 </script>
 </body>
