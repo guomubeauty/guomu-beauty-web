@@ -208,7 +208,7 @@ details.help summary{cursor:pointer;color:var(--gold);padding:6px 0}
 <section class="page" id="page-items">
 <h2>項目與價格<span class="sub">改完官網與 LINE 價目卡即時同步</span></h2>
 <p class="summary" id="itemSummary"></p>
-<div class="addbar"><button class="btn ghost" id="toggleItemForm">＋ 新增項目</button><button class="btn ghost" id="toggleSeriesForm">＋ 新增系列</button></div>
+<div class="addbar"><button class="btn ghost" id="toggleItemForm">＋ 新增項目</button></div>
 <div class="card formcard" id="itemForm" hidden>
 <div><label>系列（點選一個）</label>
 <button type="button" class="seriesfield" id="seriesField"><span id="seriesFieldTx" class="ph">請選擇系列</span><span class="chev">⌄</span></button>
@@ -371,7 +371,6 @@ $("seriesField").onclick=()=>openSeriesDrawer(false);
 $("seriesDrawerBg").onclick=closeSeriesDrawer;
 $("seriesDrawerClose").onclick=closeSeriesDrawer;
 $("openNewSeries").onclick=()=>{$("newSeriesBox").hidden=false;$("openNewSeries").hidden=true;setTimeout(()=>$("newSeriesName").focus(),60)};
-$("toggleSeriesForm").onclick=()=>{$("itemForm").hidden=false;openSeriesDrawer(true)};
 $("cancelSeries").onclick=()=>{$("newSeriesBox").hidden=true;$("openNewSeries").hidden=false;$("newSeriesName").value=""};
 $("addSeries").onclick=async()=>{const name=$("newSeriesName").value.trim();if(!name){alert("請填新系列名稱");$("newSeriesName").focus();return}
  if(allSeries().includes(name)){setSeries(name);$("cancelSeries").click();closeSeriesDrawer();alert("這個系列已經有了，已幫妳選好");$("iName").focus();return}
