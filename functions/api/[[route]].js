@@ -44,6 +44,7 @@ async function checkAuth(request, env) {
 async function getSetting(env,key,fallback=null){try{const r=await env.DB.prepare("SELECT value FROM settings WHERE key=?").bind(key).first();return r?r.value:fallback}catch{return fallback}}
 async function isAccepting(env){return (await getSetting(env,"accepting","on"))!=="off"}
 const DEFAULT_BOOKING={open:"11:00",close:"20:30",step:30,closedDates:[],blocked:[],weeklyOff:[]};
+async function itemSeries(env){try{const v=await getSetting(env,"item_series",null);const a=v?JSON.parse(v):[];return Array.isArray(a)?a.filter(x=>typeof x==="string"&&x.trim()).slice(0,50):[]}catch{return[]}}
 async function bookingConfig(env){try{const v=await getSetting(env,"booking_config",null);return {...DEFAULT_BOOKING,...(v?JSON.parse(v):{})}}catch{return {...DEFAULT_BOOKING}}}
 function mins(t){const[a,b]=String(t||"").split(":").map(Number);return a*60+(b||0)}
 function slotList(cfg){const out=[],step=[15,30,60].includes(Number(cfg.step))?Number(cfg.step):30;for(let m=mins(cfg.open);m<=mins(cfg.close);m+=step)out.push(String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"));return out}
@@ -702,9 +703,9 @@ export async function onRequest({ request, env, params, waitUntil }) {
           const {items_json,...rest}=o;
           return {...rest,note:cleanNote,source,category:cats.join("、")||"未分類",item_detail:detail.map(d=>({code:d.code||"",name:d.name||"",price:d.price??null,cat:(itemById.get(d.id)||{}).cat||""}))};
         });
-        return json({ items, customers, orders, accepting: await isAccepting(env), booking: await bookingConfig(env), promos: await listPromos(env) });
+        return json({ items, customers, orders, accepting: await isAccepting(env), booking: await bookingConfig(env), promos: await listPromos(env), series: await itemSeries(env) });
       }
-      if (route === "admin/settings" && method === "GET") return json({accepting:await isAccepting(env),booking:await bookingConfig(env)});
+      if (route === "admin/settings" && method === "GET") return json({accepting:await isAccepting(env),booking:await bookingConfig(env),series:await itemSeries(env)});
       if (route === "admin/settings" && method === "PUT") {
         const b=await request.json();
         if(b.accepting!==undefined){const val=b.accepting?"on":"off";
@@ -715,7 +716,9 @@ export async function onRequest({ request, env, params, waitUntil }) {
           cfg.blocked=(cfg.blocked||[]).filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)).map(x=>({date:x.date,time:/^\d{2}:\d{2}$/.test(x.time||"")?x.time:""})).slice(0,500);
           cfg.weeklyOff=(cfg.weeklyOff||[]).map(Number).filter(n=>n>=0&&n<=6);
           await env.DB.prepare("INSERT INTO settings (key,value) VALUES ('booking_config',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(JSON.stringify(cfg)).run();}
-        return json({ok:true,accepting:await isAccepting(env),booking:await bookingConfig(env)});
+        if(Array.isArray(b.series)){const list=[...new Set(b.series.map(x=>clean(x,40)).filter(Boolean))].slice(0,50);
+          await env.DB.prepare("INSERT INTO settings (key,value) VALUES ('item_series',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(JSON.stringify(list)).run();}
+        return json({ok:true,accepting:await isAccepting(env),booking:await bookingConfig(env),series:await itemSeries(env)});
       }
       if (route === "admin/orders" && (method === "POST" || method === "PUT")) {
         const b=await request.json();const id=clean(b.id,40)||uid();
