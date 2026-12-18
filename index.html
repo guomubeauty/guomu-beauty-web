@@ -137,6 +137,103 @@ footer .fine{margin-top:34px;font-size:11.5px;font-weight:300;letter-spacing:.2e
 .fab{position:fixed;right:18px;bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:50;display:inline-flex;align-items:center;gap:9px;min-height:52px;padding:0 24px;border-radius:999px;background:linear-gradient(135deg,#fdfaf3,#e3d5ba);box-shadow:inset 0 0 0 1px var(--champ-d),0 18px 40px rgba(169,143,99,.42);font-size:14px;letter-spacing:.2em;transition:transform .5s cubic-bezier(.22,1,.36,1)}
 .fab:hover{transform:translateY(-4px)}
 .fab .fd{width:11px;height:11px;border-radius:50% 50% 50% 3px;transform:rotate(45deg);background:radial-gradient(circle at 32% 28%,#fff,#06c755 62%,#04963f)}
+
+/* ── 電腦／手機完全分開排版（2026-12-18） ── */
+/* 電腦：寬版編輯排版，左右分欄、章節目錄式，不沿用手機置中版 */
+@media (min-width:1024px){
+  body{background:linear-gradient(90deg,#ece4d6 0,#f7f3ec 18%,#fbf8f1 52%,#efe7da 100%)}
+  .site{max-width:1600px;box-shadow:0 0 90px rgba(169,143,99,.16)}
+  .wrap{padding:0 clamp(64px,6vw,104px)}
+  .hero{min-height:94dvh;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(420px,.92fr);grid-template-areas:"en en" "title drop" "sub drop" "lead drop" "cta drop" "scroll scroll";column-gap:clamp(48px,6vw,104px);align-content:center;text-align:left;padding:72px 0 54px}
+  .hero::before{content:"GUOMU BEAUTY — ZHUNAN";position:absolute;left:-58px;top:50%;transform:rotate(180deg) translateY(50%);writing-mode:vertical-rl;font-family:"Cormorant Garamond",serif;font-size:12px;letter-spacing:.46em;color:var(--plat-d)}
+  .hero::after{content:"01 — 04";position:absolute;right:0;top:76px;font-family:"Cormorant Garamond",serif;font-style:italic;letter-spacing:.28em;color:var(--champ-d)}
+  .hero .en{grid-area:en;text-indent:0;margin-bottom:18px}
+  .hero h1{grid-area:title;font-size:clamp(104px,9.2vw,156px);line-height:.98;letter-spacing:.06em;text-indent:0;margin:0;align-self:end}
+  .hero .sub{grid-area:sub;margin-top:28px;text-indent:0}
+  .hero .lead{grid-area:lead;margin:24px 0 0;max-width:31em;font-size:16px}
+  .hero-cta{grid-area:cta;justify-content:flex-start;margin-top:38px}
+  .drop-stage{grid-area:drop;width:min(560px,42vw);margin:0;justify-self:end;align-self:center}
+  .scroll-hint{grid-area:scroll;margin-top:34px;text-align:left}
+  .scroll-hint i{margin-left:2px}
+  section{padding-top:118px}
+  .sec-head{margin-bottom:54px}
+  .sec-head h2{font-size:48px}
+  #services{display:grid;grid-template-columns:300px minmax(0,1fr);grid-template-areas:"head head" "tabs panel";column-gap:44px;align-items:start}
+  #services .sec-head{grid-area:head}
+  .svc-tabs{grid-area:tabs;display:flex;flex-direction:column;gap:14px;position:sticky;top:36px}
+  .svc-tab{display:grid;grid-template-columns:42px 1fr;column-gap:16px;align-items:center;text-align:left;padding:24px 26px;border-radius:28px 999px 999px 28px}
+  .svc-tab .dot{grid-row:1/3;margin:0}
+  .svc-tab b{font-size:20px}.svc-tab span{margin-top:4px}
+  .svc-tab:hover,.svc-tab.on{transform:translateX(10px)}
+  .svc-panel{grid-area:panel;margin:0;padding:54px 58px;border-radius:38px}
+  .svc-panel h3{font-size:34px}
+  .price-rows{display:grid;grid-template-columns:1fr 1fr;column-gap:44px}
+  .ritual{gap:34px;padding-bottom:42px}
+  .ritual article{min-height:280px;padding:42px 38px}
+  .ritual article:nth-child(2){transform:translateY(42px)}
+  .ritual article:nth-child(2):hover{transform:translateY(34px)}
+  .promo-grid{grid-template-columns:repeat(3,1fr);gap:24px}
+  .promo-cell{min-height:250px;padding:38px;display:flex;flex-direction:column}
+  .promo-cell small{margin-top:auto;padding-top:18px}
+  .book{padding:58px 64px}
+  .book-invite{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"lead button" "text id";column-gap:64px;align-items:center;text-align:left}
+  .book-lead{grid-area:lead;text-indent:0}
+  .book-text{grid-area:text;margin:18px 0 0}
+  .book-invite .btn{grid-area:button;min-width:260px}
+  .book-id{grid-area:id;text-align:right;text-indent:0}
+  footer{text-align:left}
+  footer .wrap{display:grid;grid-template-columns:1fr 1.35fr;grid-template-areas:"name info" "en info" "fine fine";column-gap:72px;align-items:start}
+  footer .fname{grid-area:name;text-indent:0}
+  footer .fen{grid-area:en;text-indent:0}
+  footer .info{grid-area:info;margin:8px 0 0;justify-content:flex-end;text-align:right}
+  footer .fine{grid-area:fine;text-align:center}
+  .fab{right:28px;bottom:28px}
+}
+/* 手機：直式一屏主視覺＋橫滑操作，不把電腦版縮小 */
+@media (max-width:767px){
+  body{background:linear-gradient(180deg,#f4efe5,#fbf8f1 46%,#efe7da)}
+  .site{max-width:none}
+  .wrap{padding:0 18px}
+  #glow{opacity:.62}
+  .hero{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:max(28px,env(safe-area-inset-top)) 0 30px}
+  .hero .en{font-size:13px;letter-spacing:.34em;text-indent:.34em}
+  .drop-stage{width:min(62vw,252px);margin-top:16px}
+  .hero h1{font-size:clamp(54px,16vw,68px);line-height:1.04;margin-top:8px}
+  .hero .sub{margin-top:12px;font-size:13px;letter-spacing:.22em;text-indent:.22em;line-height:1.8}
+  .hero .lead{margin-top:14px;font-size:13.5px;line-height:1.85;max-width:24em}
+  .hero-cta{display:grid;grid-template-columns:1.18fr .82fr;width:100%;gap:10px;margin-top:22px}
+  .hero-cta .btn{min-height:50px;padding:0 10px;font-size:13px;letter-spacing:.14em}
+  .scroll-hint{margin-top:18px;font-size:11px}
+  .scroll-hint i{height:26px;margin-top:7px}
+  section{padding-top:52px}
+  .sec-head{gap:12px;margin-bottom:24px}
+  .sec-head h2{font-size:30px}
+  .sec-head .en{display:none}
+  .svc-tabs{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 14px;margin:0 -18px;padding-left:18px;padding-right:18px;scrollbar-width:none}
+  .svc-tabs::-webkit-scrollbar{display:none}
+  .svc-tab{flex:0 0 118px;scroll-snap-align:start;padding:20px 8px 17px;border-radius:999px 999px 24px 24px;backdrop-filter:none;background:rgba(255,253,249,.88)}
+  .svc-tab:hover,.svc-tab.on{transform:translateY(-3px)}
+  .svc-panel{margin-top:8px;padding:24px 20px;border-radius:26px;backdrop-filter:none;background:rgba(255,253,249,.9)}
+  .svc-panel .desc{font-size:14px;line-height:1.95}
+  .price-rows div{gap:9px;padding:12px 0}
+  .price-rows .nm{font-size:14px}
+  .price-rows .pr{font-size:19px}
+  .svc-actions .btn{width:100%}
+  .ritual{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -18px;padding:4px 18px 18px;scrollbar-width:none}
+  .ritual::-webkit-scrollbar{display:none}
+  .ritual article{flex:0 0 82vw;scroll-snap-align:start;padding:28px 24px;backdrop-filter:none;background:rgba(255,253,249,.88)}
+  .promo-grid{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -18px;padding:4px 18px 18px;scrollbar-width:none}
+  .promo-grid::-webkit-scrollbar{display:none}
+  .promo-cell{flex:0 0 84vw;scroll-snap-align:start;padding:28px 24px;background:rgba(255,253,249,.9)}
+  .book{padding:32px 22px;border-radius:28px;backdrop-filter:none}
+  .book-lead{font-size:23px;line-height:1.65}
+  .book-text{margin:16px auto 24px;font-size:14px}
+  .book .btn{width:100%}
+  footer{margin-top:64px;padding-top:46px}
+  footer .fname{font-size:34px}
+  footer .info{flex-direction:column;align-items:center;gap:4px;margin-top:24px}
+  .fab{right:14px;bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));min-height:50px;padding:0 20px}
+}
 </style>
 </head>
 <body>
