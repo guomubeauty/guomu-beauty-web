@@ -332,7 +332,7 @@ var SERVICES=[
 ];
 var tabsEl=document.getElementById('svcTabs'),panel=document.getElementById('svcPanel');
 var curSvc=SERVICES[0];
-SERVICES.forEach(function(s,i){
+function makeTab(s,i){
   var b=document.createElement('button');
   b.className='svc-tab'+(i===0?' on':'');b.dataset.tone=s.tone;b.setAttribute('role','tab');
   b.innerHTML='<span class="dot"></span><b>'+s.name+'</b><span>'+s.en+'</span>';
@@ -344,7 +344,8 @@ SERVICES.forEach(function(s,i){
     setTimeout(function(){renderPanel();panel.classList.remove('swap');},380);
   });
   tabsEl.appendChild(b);
-});
+}
+SERVICES.forEach(makeTab);
 function renderPanel(){
   var s=curSvc;
   var rows=s.rows.map(function(r){return '<div><span class="nm">'+r[0]+'</span><span class="dots"></span><span class="pr">'+r[1]+' <small>'+r[2]+'</small></span></div>';}).join('');
@@ -415,8 +416,19 @@ fetch('/api/items').then(function(r){return r.json()}).then(function(d){
   var items=(d.items||[]).filter(function(i){return i.active!==false});
   if(!items.length)return;
   SERVICES.forEach(function(s){
-    var rows=items.filter(function(i){return CATMAP[s.id].indexOf(i.cat)>=0});
-    if(rows.length)s.rows=rows.map(function(i){return [((i.code?i.code+' ':'')+i.name),fmtPrice(i.price),i.desc||'']});
+    var rows=items.filter(function(i){return (CATMAP[s.id]||[]).indexOf(i.cat)>=0});
+    if(rows.length)s.rows=rows.map(function(i){return [esc((i.code?i.code+' ':'')+i.name),fmtPrice(i.price),esc(i.desc||'')]});
+  });
+  /* 後台新增的系列：官網自動多一個分類頁籤同步顯示 */
+  var known={};Object.keys(CATMAP).forEach(function(k){CATMAP[k].forEach(function(c){known[c]=1})});
+  var extraCats=[];items.forEach(function(i){if(i.cat&&!known[i.cat]&&extraCats.indexOf(i.cat)<0)extraCats.push(i.cat)});
+  extraCats.forEach(function(cat,idx){
+    var rows=items.filter(function(i){return i.cat===cat});
+    var svc={id:'extra'+idx,tone:'champ',name:cat,en:'New Series',title:cat,
+      desc:'果沐美學最新服務系列，項目與價格以後台最新公告為準，預約與諮詢請透過官方 LINE。',
+      rows:rows.map(function(i){return [esc((i.code?i.code+' ':'')+i.name),fmtPrice(i.price),esc(i.desc||'')]}) ,
+      note:'想了解適合哪一項，私訊官方 LINE，店家會依妳的狀況說明。'};
+    SERVICES.push(svc);makeTab(svc,SERVICES.length-1);
   });
   renderPanel();applyAccepting();
 }).catch(function(){});

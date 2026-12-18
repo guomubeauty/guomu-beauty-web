@@ -112,6 +112,31 @@ label input,label select,label textarea{margin-top:4px;color:var(--ink)}
 .switch.on{background:linear-gradient(150deg,#87997f,var(--ok));color:#fff;border:0;font-weight:700}
 .switch.off{background:linear-gradient(150deg,#c48b8b,var(--rose));color:#fff;border:0;font-weight:700}
 .wdchips{display:flex;gap:7px;flex-wrap:wrap;margin-top:5px}
+.seriesfield{width:100%;min-height:54px;margin-top:6px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:16px;font-weight:600;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.seriesfield .ph{color:var(--sub);font-weight:400}
+.seriesfield .chev{flex:none;color:var(--gold);font-size:20px;line-height:1}
+.drawerwrap{position:fixed;inset:0;z-index:120;visibility:hidden}
+.drawerwrap.open{visibility:visible}
+.drawerbg{position:absolute;inset:0;background:rgba(58,51,44,.42);opacity:0;transition:opacity .32s ease}
+.drawerwrap.open .drawerbg{opacity:1}
+.drawer{position:absolute;left:0;right:0;bottom:0;max-height:86dvh;display:flex;flex-direction:column;background:#fffdf9;border-radius:22px 22px 0 0;box-shadow:0 -18px 50px rgba(58,51,44,.28);transform:translateY(105%);transition:transform .38s cubic-bezier(.32,.72,0,1);padding-bottom:env(safe-area-inset-bottom)}
+.drawerwrap.open .drawer{transform:translateY(0)}
+.drawer .handle{flex:none;width:44px;height:5px;border-radius:99px;background:var(--line);margin:10px auto 4px}
+.drawer .dhead{flex:none;display:flex;align-items:center;justify-content:space-between;padding:8px 18px 10px}
+.drawer .dhead b{font-size:18px}
+.drawer .dclose{border:0;background:var(--head);width:38px;height:38px;border-radius:50%;font-size:17px;color:var(--ink)}
+.drawerlist{overflow-y:auto;padding:2px 14px 10px;-webkit-overflow-scrolling:touch}
+.seriesrow{width:100%;min-height:58px;padding:12px 14px;margin:7px 0;border-radius:14px;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:16px;font-weight:600;text-align:left;display:flex;align-items:center;gap:10px}
+.seriesrow .nm{flex:1;min-width:0}
+.seriesrow small{flex:none;font-size:12px;font-weight:400;color:var(--sub);background:var(--head);border-radius:999px;padding:2px 9px}
+.seriesrow .tick{flex:none;width:24px;text-align:center;color:#8a6a35;font-weight:800;visibility:hidden}
+.seriesrow.on{background:linear-gradient(150deg,#e7d3a5,var(--gold2));border-color:var(--gold);color:#2c2823}
+.seriesrow.on small{background:#2c2823;color:#e8cf9f}
+.seriesrow.on .tick{visibility:visible}
+.drawerfoot{flex:none;border-top:1px solid var(--line);background:#fff8ec;padding:12px 14px calc(12px + env(safe-area-inset-bottom))}
+.addseriesbtn{width:100%;min-height:54px;border-radius:14px;border:1.5px dashed var(--gold);background:#fff;color:#8a6a35;font-size:16px;font-weight:700}
+.newseries[hidden]{display:none}
+@media(min-width:900px){.drawer{left:50%;right:auto;width:min(560px,92vw);transform:translate(-50%,105%)}.drawerwrap.open .drawer{transform:translate(-50%,0)}}
 .wdchip{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:14.5px;color:var(--ink)}
 .wdchip.on{background:linear-gradient(150deg,#d8bc82,var(--gold2));color:#2c2823;border-color:var(--gold);font-weight:700;box-shadow:0 3px 10px rgba(169,133,79,.35)}
 details.help{margin-top:10px;font-size:13.5px;color:var(--sub)}
@@ -183,9 +208,12 @@ details.help summary{cursor:pointer;color:var(--gold);padding:6px 0}
 <section class="page" id="page-items">
 <h2>項目與價格<span class="sub">改完官網與 LINE 價目卡即時同步</span></h2>
 <p class="summary" id="itemSummary"></p>
-<div class="addbar"><button class="btn ghost" id="toggleItemForm">＋ 新增項目</button></div>
-<div class="card formcard" id="itemForm" hidden><div class="grid">
-<label>分類<input id="iCat" placeholder="分類"></label>
+<div class="addbar"><button class="btn ghost" id="toggleItemForm">＋ 新增項目</button><button class="btn ghost" id="toggleSeriesForm">＋ 新增系列</button></div>
+<div class="card formcard" id="itemForm" hidden>
+<div><label>系列（點選一個）</label>
+<button type="button" class="seriesfield" id="seriesField"><span id="seriesFieldTx" class="ph">請選擇系列</span><span class="chev">⌄</span></button>
+<input type="hidden" id="iCat"></div>
+<div class="grid" style="margin-top:12px">
 <label>代號（可空）<input id="iCode" placeholder="代號"></label>
 <label class="full">項目名稱<input id="iName" placeholder="項目名稱"></label>
 <label>價格（空＝店家確認）<input id="iPrice" type="number" min="0" placeholder="價格"></label>
@@ -286,9 +314,30 @@ Android：Chrome 開後台 → 選單 → 加入主畫面／安裝應用程式�
 <button data-page="members"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h4"/></svg>會員</button>
 <button data-page="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>設定</button>
 </nav>
+<div class="drawerwrap" id="seriesDrawer" aria-hidden="true"><div class="drawerbg" id="seriesDrawerBg"></div>
+<div class="drawer" role="dialog" aria-label="選擇系列"><div class="handle"></div>
+<div class="dhead"><b>選擇系列</b><button type="button" class="dclose" id="seriesDrawerClose" aria-label="關閉">✕</button></div>
+<div class="drawerlist" id="seriesList"></div>
+<div class="drawerfoot">
+<button type="button" class="addseriesbtn" id="openNewSeries">＋ 新增系列</button>
+<div class="newseries" id="newSeriesBox" hidden><label>新系列名稱<input id="newSeriesName" placeholder="例：美甲系列" maxlength="40"></label>
+<div class="row" style="margin-top:10px"><button class="btn grow" id="addSeries">新增這個系列</button><button class="btn ghost" id="cancelSeries">取消</button></div>
+<p class="muted" style="margin:8px 0 0">新增後會出現在抽屜選項並自動選好；把項目存進這個系列，官網與官方 LINE 價目就會同步出現這個分類。</p></div>
+</div></div></div>
 <div id="toast" role="alert"></div>
 <script>
 const $=id=>document.getElementById(id);
+const PRESET_SERIES=["RICA熱蠟除毛","7D全緯度基因槍系列","精選課程搭配","水光保濕系列","奈米霧唇","科技育髮","頭皮養護系列"];
+let customSeries=[];
+function allSeries(){const fromItems=(data&&data.items||[]).map(i=>i.cat).filter(Boolean);return[...new Set([...PRESET_SERIES,...customSeries,...fromItems])]}
+function renderSeriesChips(){const cur=$("iCat").value;const tx=$("seriesFieldTx");if(tx){tx.textContent=cur||"請選擇系列";tx.classList.toggle("ph",!cur)}
+ const box=$("seriesList");if(!box)return;const counts={};(data&&data.items||[]).forEach(i=>counts[i.cat]=(counts[i.cat]||0)+1);
+ box.innerHTML=allSeries().map(c=>`<button type="button" class="seriesrow ${c===cur?"on":""}" data-series="${esc(c)}"><span class="nm">${esc(c)}</span><small>${counts[c]||0} 項</small><span class="tick">✓</span></button>`).join("");
+ box.querySelectorAll("[data-series]").forEach(b=>b.onclick=()=>{setSeries(b.dataset.series);closeSeriesDrawer();$("iName").focus()});}
+function setSeries(c){$("iCat").value=c||"";renderSeriesChips()}
+function openSeriesDrawer(addNew=false){renderSeriesChips();$("seriesDrawer").classList.add("open");$("seriesDrawer").setAttribute("aria-hidden","false");document.body.style.overflow="hidden";
+ $("newSeriesBox").hidden=!addNew;$("openNewSeries").hidden=addNew;if(addNew)setTimeout(()=>$("newSeriesName").focus(),380)}
+function closeSeriesDrawer(){$("seriesDrawer").classList.remove("open");$("seriesDrawer").setAttribute("aria-hidden","true");document.body.style.overflow=""}
 let token=sessionStorage.getItem("guomu-admin-token")||"",data=null,editId="",editOrderId="",editPromoId="";
 let orderFilter="future",curPage=sessionStorage.getItem("guomu-admin-page")||"orders";
 let weeklySel=new Set(),bookingDirty=false;
@@ -317,7 +366,18 @@ document.querySelectorAll("#bottomNav button").forEach(b=>b.onclick=()=>showPage
 $("acceptPill").onclick=()=>showPage("slots");
 function toggleForm(id,btn){const f=$(id);f.hidden=!f.hidden;if(!f.hidden)f.scrollIntoView({behavior:"smooth",block:"nearest"});return f}
 $("toggleOrderForm").onclick=()=>toggleForm("orderForm");
-$("toggleItemForm").onclick=()=>toggleForm("itemForm");
+$("toggleItemForm").onclick=()=>{toggleForm("itemForm");renderSeriesChips()};
+$("seriesField").onclick=()=>openSeriesDrawer(false);
+$("seriesDrawerBg").onclick=closeSeriesDrawer;
+$("seriesDrawerClose").onclick=closeSeriesDrawer;
+$("openNewSeries").onclick=()=>{$("newSeriesBox").hidden=false;$("openNewSeries").hidden=true;setTimeout(()=>$("newSeriesName").focus(),60)};
+$("toggleSeriesForm").onclick=()=>{$("itemForm").hidden=false;openSeriesDrawer(true)};
+$("cancelSeries").onclick=()=>{$("newSeriesBox").hidden=true;$("openNewSeries").hidden=false;$("newSeriesName").value=""};
+$("addSeries").onclick=async()=>{const name=$("newSeriesName").value.trim();if(!name){alert("請填新系列名稱");$("newSeriesName").focus();return}
+ if(allSeries().includes(name)){setSeries(name);$("cancelSeries").click();closeSeriesDrawer();alert("這個系列已經有了，已幫妳選好");$("iName").focus();return}
+ customSeries=[...new Set([...customSeries,name])];setSeries(name);$("cancelSeries").click();closeSeriesDrawer();
+ try{await api("/api/admin/settings",{method:"PUT",body:JSON.stringify({series:customSeries})});alert("系列「"+name+"」新增好了，填好項目按新增，官網與官方 LINE 就會同步出現")}catch(e){alert("系列先選好了，填好項目按新增就會成立；系列清單儲存失敗："+e.message)}
+ $("iName").focus()};
 $("togglePromoForm").onclick=()=>toggleForm("promoForm");
 ["bOpen","bClose","bStep","bClosed","bBlocked"].forEach(id=>$(id).addEventListener("input",()=>bookingDirty=true));
 function render(){const sy=window.scrollY;
@@ -395,6 +455,7 @@ document.querySelectorAll("[data-pedit]").forEach(b=>b.onclick=()=>{const pr=dat
 document.querySelectorAll("[data-ptoggle]").forEach(b=>b.onclick=async()=>{const pr=data.promos.find(x=>x.id===b.dataset.ptoggle);await api("/api/admin/promos",{method:"PUT",body:JSON.stringify({...pr,active:!pr.active})});load()});
 document.querySelectorAll("[data-pdel]").forEach(b=>b.onclick=async()=>{if(confirm("確定刪除活動？")){await api("/api/admin/promos/"+encodeURIComponent(b.dataset.pdel),{method:"DELETE"});load()}});
 /* 項目：依分類分組 */
+customSeries=Array.isArray(data.series)?data.series:customSeries;renderSeriesChips();
 const activeItems=(data.items||[]).filter(x=>x.active),priced=activeItems.filter(x=>x.price!=null).map(x=>Number(x.price));
 $("itemSummary").textContent=`共 ${(data.items||[]).length} 項 · 上架 ${activeItems.length} 項 · ${[...new Set(activeItems.map(x=>x.cat))].length} 類${priced.length?` · NT$${Math.min(...priced).toLocaleString()}–NT$${Math.max(...priced).toLocaleString()}`:""} · 未定價 ${activeItems.filter(x=>x.price==null).length} 項`;
 const byCat=new Map();(data.items||[]).forEach(i=>{if(!byCat.has(i.cat))byCat.set(i.cat,[]);byCat.get(i.cat).push(i)});
@@ -405,7 +466,7 @@ list.map(i=>`<div class="listrow ${i.active?"":"dim"}"><div class="main">
 ${i.desc?`<div class="it">${esc(i.desc)}</div>`:""}</div>
 <div class="amt">${i.price==null?"店家確認":"NT$"+Number(i.price).toLocaleString()}</div></div>
 <div class="acts"><button class="smallbtn" data-edit="${esc(i.id)}">編輯／調價</button><button class="smallbtn" data-toggle="${esc(i.id)}">${i.active?"停用":"上架"}</button><button class="smallbtn danger" data-del="${esc(i.id)}">刪除</button></div></div>`).join("")).join("")||'<div class="empty">尚無項目</div>';
-document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{const i=data.items.find(x=>x.id===b.dataset.edit);editId=i.id;$("iCat").value=i.cat||"";$("iCode").value=i.code||"";$("iName").value=i.name||"";$("iPrice").value=i.price??"";$("iDesc").value=i.desc||"";$("iSort").value=i.sort??"";$("saveItem").textContent="儲存修改";$("itemForm").hidden=false;$("itemForm").scrollIntoView({behavior:"smooth",block:"start"})});
+document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{const i=data.items.find(x=>x.id===b.dataset.edit);editId=i.id;setSeries(i.cat||"");$("iCode").value=i.code||"";$("iName").value=i.name||"";$("iPrice").value=i.price??"";$("iDesc").value=i.desc||"";$("iSort").value=i.sort??"";$("saveItem").textContent="儲存修改";$("itemForm").hidden=false;$("itemForm").scrollIntoView({behavior:"smooth",block:"start"})});
 document.querySelectorAll("[data-toggle]").forEach(b=>b.onclick=async()=>{const i=data.items.find(x=>x.id===b.dataset.toggle);await api("/api/admin/items",{method:"PUT",body:JSON.stringify({...i,active:!i.active})});load()});
 document.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{if(confirm("確定刪除這個項目？")){await api("/api/admin/items/"+encodeURIComponent(b.dataset.del),{method:"DELETE"});load()}});
 /* 客人 */
@@ -444,8 +505,8 @@ $("savePromo").onclick=async()=>{try{const cur=editPromoId?(data.promos||[]).fin
  $("clearPromo").click();$("promoForm").hidden=true;load()}catch(e){alert(e.message)}};
 $("acceptBtn").onclick=async()=>{await api("/api/admin/settings",{method:"PUT",body:JSON.stringify({accepting:data.accepting===false})});load()};
 $("refresh").onclick=()=>load();
-$("clearItem").onclick=()=>{editId="";["iCat","iCode","iName","iPrice","iDesc","iSort"].forEach(id=>$(id).value="");$("saveItem").textContent="新增項目"};
-$("saveItem").onclick=async()=>{try{const cur=editId?(data.items||[]).find(x=>x.id===editId):null;
+$("clearItem").onclick=()=>{editId="";setSeries("");$("newSeriesBox").hidden=true;$("openNewSeries").hidden=false;$("newSeriesName").value="";["iCode","iName","iPrice","iDesc","iSort"].forEach(id=>$(id).value="");$("saveItem").textContent="新增項目"};
+$("saveItem").onclick=async()=>{if(!$("iCat").value){alert("請先點選系列，或按「＋ 新增系列」建立新系列");openSeriesDrawer(false);return}if(!$("iName").value.trim()){alert("請填項目名稱");$("iName").focus();return}try{const cur=editId?(data.items||[]).find(x=>x.id===editId):null;
  await api("/api/admin/items",{method:editId?"PUT":"POST",body:JSON.stringify({id:editId,cat:$("iCat").value,code:$("iCode").value,name:$("iName").value,price:$("iPrice").value===""?null:Number($("iPrice").value),desc:$("iDesc").value,sort:Number($("iSort").value)||99,active:cur?cur.active:true})});
  $("clearItem").click();$("itemForm").hidden=true;load()}catch(e){alert(e.message)}};
 $("changePw").onclick=async()=>{if($("newPw").value!==$("newPw2").value){alert("兩次新密碼不一致");return}try{await api("/api/admin/password",{method:"PUT",body:JSON.stringify({oldPassword:$("oldPw").value,newPassword:$("newPw").value})});token="";sessionStorage.removeItem("guomu-admin-token");$("pw").value="";$("login").hidden=false;$("app").hidden=true;$("bottomNav").hidden=true;$("acceptPill").hidden=true;$("loginMsg").textContent="密碼已更改，請用新密碼登入";alert("密碼已更改，請重新登入")}catch(e){alert(e.message)}};
