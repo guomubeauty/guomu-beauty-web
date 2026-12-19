@@ -138,6 +138,27 @@ footer .fine{margin-top:34px;font-size:11.5px;font-weight:300;letter-spacing:.2e
 .fab:hover{transform:translateY(-4px)}
 .fab .fd{width:11px;height:11px;border-radius:50% 50% 50% 3px;transform:rotate(45deg);background:radial-gradient(circle at 32% 28%,#fff,#06c755 62%,#04963f)}
 
+
+/* ── 評價／衛教（2026-12-19） ── */
+.review-lead{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap;margin-bottom:26px}
+.review-score{font-family:"Cormorant Garamond",serif;font-size:64px;line-height:1;color:var(--champ-d)}
+.review-stars{letter-spacing:.28em;color:var(--champ-d)}
+.review-lead p{font-size:14px;font-weight:300;line-height:1.9;color:var(--ink2)}
+.review-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.review-cell{padding:28px;border-radius:26px;background:var(--glass);box-shadow:inset 0 0 0 1px var(--line)}
+.review-cell h3{font-family:"Noto Serif TC",serif;letter-spacing:.1em;font-size:18px}
+.review-cell p{margin-top:12px;font-size:14px;font-weight:300;line-height:2;color:var(--ink2)}
+.space-note{margin-top:22px;padding:22px 26px;border:1px dashed rgba(169,143,99,.55);border-radius:22px;font-size:13px;font-weight:300;line-height:1.9;color:var(--ink2);background:rgba(255,253,249,.45)}
+.care-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.care-cell{padding:30px;border-radius:26px;background:var(--glass);box-shadow:inset 0 0 0 1px var(--line)}
+.care-cell h3{font-family:"Noto Serif TC",serif;letter-spacing:.12em;font-size:19px}
+.care-cell h4{margin-top:18px;font-size:12px;letter-spacing:.24em;color:var(--champ-d);font-weight:500}
+.care-cell ul{margin:10px 0 0 18px;font-size:14px;font-weight:300;line-height:2;color:var(--ink2)}
+.svc-meta{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:22px}
+.svc-meta div{padding:18px 20px;border-radius:20px;background:rgba(255,253,249,.55);box-shadow:inset 0 0 0 1px var(--line)}
+.svc-meta b{display:block;font-size:12px;letter-spacing:.24em;color:var(--champ-d);font-weight:500;margin-bottom:8px}
+.svc-meta p{font-size:14px;font-weight:300;line-height:1.95;color:var(--ink2)}
+
 /* ── 電腦／手機完全分開排版（2026-12-18） ── */
 /* 電腦：寬版編輯排版，左右分欄、章節目錄式，不沿用手機置中版 */
 @media (min-width:1024px){
@@ -146,7 +167,7 @@ footer .fine{margin-top:34px;font-size:11.5px;font-weight:300;letter-spacing:.2e
   .wrap{padding:0 clamp(64px,6vw,104px)}
   .hero{min-height:94dvh;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(420px,.92fr);grid-template-areas:"en en" "title drop" "sub drop" "lead drop" "cta drop" "scroll scroll";column-gap:clamp(48px,6vw,104px);align-content:center;text-align:left;padding:72px 0 54px}
   .hero::before{content:"GUOMU BEAUTY — ZHUNAN";position:absolute;left:-58px;top:50%;transform:rotate(180deg) translateY(50%);writing-mode:vertical-rl;font-family:"Cormorant Garamond",serif;font-size:12px;letter-spacing:.46em;color:var(--plat-d)}
-  .hero::after{content:"01 — 04";position:absolute;right:0;top:76px;font-family:"Cormorant Garamond",serif;font-style:italic;letter-spacing:.28em;color:var(--champ-d)}
+  .hero::after{content:"01 — 06";position:absolute;right:0;top:76px;font-family:"Cormorant Garamond",serif;font-style:italic;letter-spacing:.28em;color:var(--champ-d)}
   .hero .en{grid-area:en;text-indent:0;margin-bottom:18px}
   .hero h1{grid-area:title;font-size:clamp(104px,9.2vw,156px);line-height:.98;letter-spacing:.06em;text-indent:0;margin:0;align-self:end}
   .hero .sub{grid-area:sub;margin-top:28px;text-indent:0}
@@ -188,6 +209,7 @@ footer .fine{margin-top:34px;font-size:11.5px;font-weight:300;letter-spacing:.2e
   footer .info{grid-area:info;margin:8px 0 0;justify-content:flex-end;text-align:right}
   footer .fine{grid-area:fine;text-align:center}
   .fab{right:28px;bottom:28px}
+  .review-grid{gap:24px}.review-cell{min-height:220px;padding:36px}.care-grid{gap:24px}.care-cell{padding:40px}
 }
 /* 手機：直式一屏主視覺＋橫滑操作，不把電腦版縮小 */
 @media (max-width:767px){
@@ -233,6 +255,7 @@ footer .fine{margin-top:34px;font-size:11.5px;font-weight:300;letter-spacing:.2e
   footer .fname{font-size:34px}
   footer .info{flex-direction:column;align-items:center;gap:4px;margin-top:24px}
   .fab{right:14px;bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));min-height:50px;padding:0 20px}
+  .review-grid,.care-grid{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -18px;padding:4px 18px 18px;scrollbar-width:none}.review-grid::-webkit-scrollbar,.care-grid::-webkit-scrollbar{display:none}.review-cell,.care-cell{flex:0 0 84vw;scroll-snap-align:start;padding:26px 24px;background:rgba(255,253,249,.9)}.svc-meta{grid-template-columns:1fr}.review-score{font-size:52px}
 }
 </style>
 </head>
@@ -278,8 +301,33 @@ footer .fine{margin-top:34px;font-size:11.5px;font-weight:300;letter-spacing:.2e
       <div class="promo-grid" id="promoGrid"><p class="svc-note">活動載入中…</p></div>
     </section>
 
+
+    <section id="reviews">
+      <div class="sec-head rv"><span class="no">04</span><h2>客人評價</h2><span class="en">Reviews</span></div>
+      <div class="review-lead rv"><span class="review-score">5.0</span><div><p class="review-stars" aria-label="五顆星">★★★★★</p><p>Google 商家 19 則評論，全數五星。以下整理客人最常提到的感受，完整評論可點下方連結查看。</p></div></div>
+      <div class="review-grid">
+        <article class="review-cell rv"><h3>環境舒適、放鬆</h3><p>一對一預約制，空間安靜整潔，來了能慢慢把自己交給這段時間。</p></article>
+        <article class="review-cell rv"><h3>親切細心、手法專業</h3><p>施作前會說明、過程中留意感受，第一次來也不用緊張。</p></article>
+        <article class="review-cell rv"><h3>除毛幾乎無痛</h3><p>熱蠟手法俐落溫和，私密處與敏感部位也照顧得細緻。</p></article>
+        <article class="review-cell rv"><h3>價格合理、說清楚</h3><p>項目與價格先講明白，不硬推，依自己的需求慢慢選。</p></article>
+        <article class="review-cell rv"><h3>大埔附近好停車</h3><p>竹南大埔重劃區，周邊停車方便，來店不用繞圈找位子。</p></article>
+        <article class="review-cell rv"><h3>全預約制一對一</h3><p>這段時間只照顧一位客人，不趕場、不併床，節奏剛剛好。</p></article>
+      </div>
+      <p class="space-note rv">店內空間照片待 Uc 提供真實照片後補上；在那之前先留白，不用示意圖冒充。想看評論原文：<a href="https://share.google/kJIdRhwWz5bi9mPFH" target="_blank" rel="noopener" style="text-decoration:underline">Google 商家與評論</a>。</p>
+    </section>
+
+    <section id="care">
+      <div class="sec-head rv"><span class="no">05</span><h2>術前術後</h2><span class="en">Before &amp; After Care</span></div>
+      <div class="care-grid">
+        <article class="care-cell rv"><h3>熱蠟除毛</h3><h4>來之前</h4><ul><li>毛長約 0.5–1 公分最好操作，提前 2–3 週先不要刮毛。</li><li>前 24–48 小時避開酸類與去角質，當天不要擦乳液或油類。</li><li>有傷口、曬傷或發炎先延期；私密處避開生理期，孕期先告知週數並與產檢醫師確認。</li></ul><h4>回家後</h4><ul><li>加強保濕，每 3–7 天溫和去角質，減少內包毛。</li><li>不要自行刮毛或拔毛，回除間隔約 4–6 週，毛髮會逐漸變細。</li></ul></article>
+        <article class="care-cell rv"><h3>奈米霧唇</h3><h4>來之前</h4><ul><li>先評估原生唇色，再一起挑適合的色調；烏唇轉色次數依程度而異。</li><li>重要場合前請預留恢復與反色時間，不要壓在前一天。</li></ul><h4>回家後</h4><ul><li>剛完成顏色偏紅偏重屬正常，反色期約 1–2 個月慢慢變飽和。</li><li>含 3 個月內補色乙次，照護方式施作後 Uc 會親自說明。</li></ul></article>
+        <article class="care-cell rv"><h3>科技皮膚管理</h3><h4>來之前</h4><ul><li>先說清楚最在意的：暗沉、乾燥、鬆弛或痘痘肌，再量身搭配精華。</li><li>肌膚正在敏感發炎時先告知，課程強度會跟著調整。</li></ul><h4>回家後</h4><ul><li>保濕與防曬是最重要的日常，效果靠規律照顧慢慢累積。</li><li>有任何不適直接私訊官方 LINE，不要自己亂擦藥。</li></ul></article>
+        <article class="care-cell rv"><h3>科技育髮・頭皮養護</h3><h4>來之前</h4><ul><li>先看頭皮環境與髮根狀況，再決定養護搭配。</li><li>正在使用頭皮藥物或有皮膚疾病，請先告知並諮詢醫師。</li></ul><h4>回家後</h4><ul><li>髮量是慢慢養的，規律回店與日常清潔同樣重要。</li><li>本店為保養層級服務，不做醫療診斷或效果保證。</li></ul></article>
+      </div>
+    </section>
+
     <section id="book">
-      <div class="sec-head rv"><span class="no">04</span><h2>預約</h2><span class="en">Reservation</span></div>
+      <div class="sec-head rv"><span class="no">06</span><h2>預約</h2><span class="en">Reservation</span></div>
       <div class="book book-invite">
         <p class="book-lead">預約全部在官方 LINE 完成</p>
         <p class="book-text">項目、日期與時間都在官方 LINE 裡選，店家會在 LINE 回覆確認。點下方按鈕，直接開啟官方 LINE。</p>
@@ -316,19 +364,19 @@ var SERVICES=[
  {id:'wax',tone:'plat',name:'熱蠟除毛',en:'RICA Waxing',title:'RICA 熱蠟除毛',
   desc:'義大利 RICA 熱蠟，溫和親膚、連根去除。做完的肌膚像被晨露洗過，滑順透亮，毛髮生長也逐漸變細變慢。私密處全除新客 85 折。',
   rows:[['熱蠟除毛項目','500 – 2,200','元，依部位計價'],['私密處全除','新客 85 折','']],
-  note:'各部位價格與孕婦除毛，請透過官方 LINE 詢問，店家會依妳的狀況說明。'},
+  effect:'連根去除、肌膚滑順透亮，新生毛逐漸變細變慢，不用天天刮。',fit:'想擺脫刮毛刺癢、毛髮粗硬，或第一次想試小部位的妳；孕婦除毛請先私訊評估。',note:'各部位價格與孕婦除毛，請透過官方 LINE 詢問，店家會依妳的狀況說明。'},
  {id:'skin',tone:'champ',name:'皮膚管理',en:'Skin Care',title:'科技皮膚管理',
   desc:'7D 全維度基因槍系列，依肌膚當下狀態挑選精華：暗沉、乾燥、鬆弛、痘痘肌，各有對應的照顧方式，量身搭配不硬套。',
   rows:[['T1 天然草本精華液','1,500','元'],['T2 撫平柔順精華液','2,000','元'],['T3 藍鑽緊緻精華液','3,000','元'],['T4 逆齡時光精華液（童顏）','5,000','元'],['T5 修復活膚精華液','1,500','元'],['T6 煥顏瑩亮精華液','2,000','元'],['T7 緊緻精華液','1,500','元'],['T9 日本小分子玻尿酸精華液','1,500','元'],['T10 法國胎盤素精華液','1,500','元']],
-  note:'精選課程搭配（小臉管理、拉提緊緻、澎潤童顏、女神全套、抗痘淨膚、日常保養）價格請洽官方 LINE。'},
+  effect:'依肌膚狀態補水、提亮、緊緻或安撫，素顏也透亮有光澤。',fit:'暗沉、乾燥、鬆弛、痘痘肌，或重要場合前想把狀態拉回來的妳。',note:'精選課程搭配（小臉管理、拉提緊緻、澎潤童顏、女神全套、抗痘淨膚、日常保養）價格請洽官方 LINE。'},
  {id:'lip',tone:'rose',name:'奈米霧唇',en:'Lip Blush',title:'奈米霧唇',
   desc:'淡淡的豆沙色暈，像唇上停了一層晨光。不化妝也有氣色，素顏出門、喝水吃飯都不用補口紅。',
   rows:[['奈米霧唇','6,600','元，含 3 個月內補色']],
-  note:'唇色與適合的色調，諮詢時會依妳的膚色與喜好一起確認。'},
+  effect:'淡淡豆沙色暈，素顏有氣色，喝水吃飯不用一直補口紅。',fit:'唇色暗沉、蒼白，或懶得每天化妝補妝的妳。',note:'唇色與適合的色調，諮詢時會依妳的膚色與喜好一起確認。'},
  {id:'hair',tone:'champ',name:'科技育髮',en:'Scalp Care',title:'科技育髮・頭皮養護',
   desc:'先照顧頭皮環境，再談髮量。深層養護、強健髮根，讓細髮慢慢茁壯，髮際線與分線不再越看越空。',
   rows:[['科技育髮','3,980','元／次'],['T8A 頭皮保養','3,000','元'],['T8B 茁壯髮根','3,000','元']],
-  note:'頭皮養護課程搭配（T8A＋T8B）價格請洽官方 LINE。'}
+  effect:'照顧頭皮環境、強健髮根，讓細髮慢慢茁壯、分線不再空。',fit:'髮際線後退、分線變寬、頭皮出油或細髮變多的妳。',note:'頭皮養護課程搭配（T8A＋T8B）價格請洽官方 LINE。'}
 ];
 var tabsEl=document.getElementById('svcTabs'),panel=document.getElementById('svcPanel');
 var curSvc=SERVICES[0];
@@ -349,7 +397,7 @@ SERVICES.forEach(makeTab);
 function renderPanel(){
   var s=curSvc;
   var rows=s.rows.map(function(r){return '<div><span class="nm">'+r[0]+'</span><span class="dots"></span><span class="pr">'+r[1]+' <small>'+r[2]+'</small></span></div>';}).join('');
-  panel.innerHTML='<h3>'+s.title+'</h3><p class="desc">'+s.desc+'</p><div class="price-rows">'+rows+'</div><p class="svc-note">'+s.note+'</p>'
+  panel.innerHTML='<h3>'+s.title+'</h3><p class="desc">'+s.desc+'</p>'+((s.effect||s.fit)?'<div class="svc-meta">'+(s.effect?'<div><b>功效</b><p>'+s.effect+'</p></div>':'')+(s.fit?'<div><b>適合誰</b><p>'+s.fit+'</p></div>':'')+'</div>':'')+'<div class="price-rows">'+rows+'</div><p class="svc-note">'+s.note+'</p>'
     +'<div class="svc-actions"><a class="btn btn-solid line-book" target="_blank" rel="noopener" href="'+LINE_URL+'">官方 LINE 預約</a></div>';
 }
 renderPanel();
@@ -427,13 +475,13 @@ fetch('/api/items').then(function(r){return r.json()}).then(function(d){
     var svc={id:'extra'+idx,tone:'champ',name:cat,en:'New Series',title:cat,
       desc:'果沐美學最新服務系列，項目與價格以後台最新公告為準，預約與諮詢請透過官方 LINE。',
       rows:rows.map(function(i){return [esc((i.code?i.code+' ':'')+i.name),fmtPrice(i.price),esc(i.desc||'')]}) ,
-      note:'想了解適合哪一項，私訊官方 LINE，店家會依妳的狀況說明。'};
+      effect:'項目與價格以後台最新公告為準。',fit:'想了解適合哪一項，私訊官方 LINE 說明妳的狀況。',note:'想了解適合哪一項，私訊官方 LINE，店家會依妳的狀況說明。'};
     SERVICES.push(svc);makeTab(svc,SERVICES.length-1);
   });
   renderPanel();applyAccepting();
 }).catch(function(){});
 fetch('/api/promos').then(function(r){return r.json()}).then(function(d){
-  var ps=(d.promos||[]).filter(function(p){return p.active!==false});
+  var nowT=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Taipei'}));var ym=nowT.getFullYear()+'-'+String(nowT.getMonth()+1).padStart(2,'0');var td=ym+'-'+String(nowT.getDate()).padStart(2,'0');var ps=(d.promos||[]).filter(function(p){return p.active!==false&&(!p.month||p.month===ym)&&(!p.start_date||p.start_date<=td)&&(!p.end_date||p.end_date>=td)});
   var g=document.getElementById('promoGrid');if(!g)return;
   g.innerHTML=ps.length?ps.map(function(p){return '<article class="promo-cell"><h3>'+esc(p.title)+'</h3>'+(p.big?'<p class="big">'+esc(p.big)+'</p>':'')+'<p>'+esc(p.content)+'</p>'+(p.month?'<small>'+esc(p.month.replace('-','年')+'月活動')+'</small>':'')+(p.image_text?'<small>'+esc(p.image_text)+'</small>':'')+'</article>'}).join(''):'<p class="svc-note">目前沒有進行中的活動，有新活動會在這裡公布。</p>';
 }).catch(function(){var g=document.getElementById('promoGrid');if(g)g.innerHTML='<p class="svc-note">活動內容請洽官方 LINE。</p>'});
