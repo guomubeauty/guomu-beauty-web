@@ -278,11 +278,12 @@ function infoCard(){
      uriBtn("線上預約",BOOKING_URI)],{compact:true}));
 }
 function menuCard(){
-  const pair=(a,b)=>({type:"box",layout:"horizontal",spacing:"xs",contents:[a,b]});
+  // kilo 寬度才容得下四字按鈕完整顯示（micro 會截成「線…價…」）；小而清楚、不截斷
+  const pair=(a,b)=>({type:"box",layout:"horizontal",spacing:"sm",contents:[a,b]});
   return flex("果沐美學選單",bubble("果沐美學","熱蠟 · 皮膚管理 · 霧唇",
-    [pair(uriBtn("線上預約",BOOKING_URI),btn("價目表","a=price","secondary")),
+    [pair(uriBtn("線上預約",BOOKING_URI),btn("價目菜單","a=price","secondary")),
      pair(btn("最新活動","a=promo","secondary"),btn("店家資訊","a=info","secondary"))],
-    null,{compact:true,size:"micro"}));
+    null,{compact:true,size:"kilo"}));
 }
 // Access token：有 LINE_CHANNEL_ACCESS_TOKEN 直接用；沒有則用 Channel ID＋Secret
 // 向 LINE OAuth 換 stateless channel access token，快取至過期前 60 秒。
@@ -399,7 +400,7 @@ async function handleLineEvent(env,ev){
     if(a==="promo") return lineReply(env,ev.replyToken,await promoCard(env));
     if(a==="info") return lineReply(env,ev.replyToken,infoCard());
     if(a==="menu") return lineReply(env,ev.replyToken,menuCard());
-    return lineReply(env,ev.replyToken,menuCard());
+    return; // 未知 postback 不自動跳選單卡
   }
   if(ev.type==="message" && ev.message.type==="text"){
     const s=String(ev.message.text||"").trim();
@@ -421,8 +422,8 @@ async function handleLineEvent(env,ev){
         return lineReply(env,ev.replyToken,[{type:"text",text:bookingResultText(result)},bookingResultCard(result)]);
       }
     }
-    if(/取消|改期|更改|不要了/.test(s)) return lineReply(env,ev.replyToken,[{type:"text",text:"改期或取消請直接在這裡告訴我們原本的日期時間，Uc 會親自幫妳處理，不用重新預約。"},menuCard()]);
-    if(/預約|線上預約|訂位/.test(s)){
+    if(/^(取消預約|改期|更改預約)$/.test(s)) return lineReply(env,ev.replyToken,[{type:"text",text:"改期或取消請直接在這裡告訴我們原本的日期時間，Uc 會親自幫妳處理，不用重新預約。"}]);
+    if(/^(預約|線上預約|訂位)([\s｜|].*)?$/.test(s)){
       if(!(await isAccepting(env))) return lineReply(env,ev.replyToken,pausedCard());
       let pickedId=null;
       try{ const {results}=await env.DB.prepare("SELECT id,code,name FROM items WHERE active=1 ORDER BY sort").all();
@@ -430,10 +431,11 @@ async function handleLineEvent(env,ev){
         if(hit) pickedId=hit.id; }catch(e){}
       return lineReply(env,ev.replyToken,bookingEntryCard(false));
     }
-    if(/價目|價格|菜單|多少錢/.test(s)) return lineReply(env,ev.replyToken,await priceCard(env));
-    if(/活動|優惠|折扣/.test(s)) return lineReply(env,ev.replyToken,await promoCard(env));
-    if(/資訊|地址|電話|營業|在哪/.test(s)) return lineReply(env,ev.replyToken,infoCard());
-    return lineReply(env,ev.replyToken,menuCard());
+    if(/^(價目|價目表|價目菜單|價格|菜單)$/.test(s)) return lineReply(env,ev.replyToken,await priceCard(env));
+    if(/^(活動|最新活動|優惠|優惠活動)$/.test(s)) return lineReply(env,ev.replyToken,await promoCard(env));
+    if(/^(資訊|店家資訊|地址|電話|營業時間)$/.test(s)) return lineReply(env,ev.replyToken,infoCard());
+    if(/^(選單|主選單|menu)$/i.test(s)) return lineReply(env,ev.replyToken,menuCard());
+    return; // 一般訊息不自動回覆、不跳選單卡，讓業主親自回覆
   }
 }
 export const _lineTest = { bookingEntryCard, BOOKING_URI, BOOKING_ITEM_FIRST_URI, confirmCard, bookFromLine, priceCard, promoCard, infoCard, menuCard, pausedCard, bookingResultCard, bookingResultText, googleCalendarUrl, icsUrl, buildIcs, calendarButtons, fullDateLabel, linePush, notifyOrderConfirmed, lineUserIdFromNote, isAccepting, verifyLineSignature, handleLineEvent, getLineAccessToken, lineReply, richMenuPayload, createRichMenu,
