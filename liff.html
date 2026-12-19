@@ -73,8 +73,8 @@ const $=id=>document.getElementById(id),WD=['日','一','二','三','四','五',
 let monthIdx=0,date='',profile=null,accepting=true,cfg={closedDates:[],weeklyOff:[]};
 let allItems=[],allPromos=[],cat='',selItem=null,selPromo=null,step=1;
 const _qs=new URLSearchParams(location.search);
-let _flow=_qs.get('flow')||'';
-if(!_flow&&_qs.get('liff.state')){try{_flow=new URLSearchParams(_qs.get('liff.state').replace(/^\?/,'')).get('flow')||''}catch(e){}}
+let _flow=_qs.get('flow')||'',_itemId=_qs.get('item')||'';
+if(_qs.get('liff.state')){try{const _st=new URLSearchParams(_qs.get('liff.state').replace(/^\?/,''));_flow=_flow||_st.get('flow')||'';_itemId=_itemId||_st.get('item')||''}catch(e){}}
 const itemFirst=_flow==='item'||_flow==='promo';
 const now=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Taipei'}));
 const fmt=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -149,7 +149,7 @@ function goStep(n){step=n;
  $('back').style.display=n===2?'block':'none';
  $('back').textContent=itemFirst?'← 改項目':'← 改日期';
  if(showCal){const pi=$('pickedItem');
-  if(itemFirst&&selItem){pi.classList.remove('hidden');pi.textContent='已選項目：'+selItem.name+'｜'+money(selItem.price)}
+  if(selItem){pi.classList.remove('hidden');pi.textContent='已選項目：'+selItem.name+'｜'+money(selItem.price)+'，選日期送出就好'}
   else pi.classList.add('hidden');
   renderCal()}
  else{$('pickedDate').textContent=date?'已選日期：'+fullDate(date):(itemFirst?'最新活動預約：先選項目，再選日期':'請選一個項目');
@@ -195,6 +195,7 @@ async function load(){
  try{const d=await fetch('/api/items').then(r=>r.json());
   allItems=(d.items||[]).filter(i=>i.active!==false&&i.active!==0);
  }catch(e){}
+ if(_itemId){const hit=allItems.find(i=>i.id===_itemId);if(hit){selItem=hit;cat=hit.cat}}
  $('step1').textContent=itemFirst?'1　選項目':'1　選日期';
  $('step2').textContent=itemFirst?'2　選日期':'2　選項目';
  goStep(1);

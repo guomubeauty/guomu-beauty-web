@@ -292,6 +292,9 @@ details.help summary{cursor:pointer;color:var(--gold);padding:6px 0}
 <p>iPhone：Safari 開後台 → 分享 → 加入主畫面，再從主畫面圖示打開按「開啟通知」。<br>
 Android：Chrome 開後台 → 選單 → 加入主畫面／安裝應用程式。<br>
 開啟通知後，後台關閉也會跳 APP 通知；點通知直接進訂單。iPhone 一定要先加入主畫面、從主畫面圖示打開再按開啟通知。</p></details></div>
+<div class="card"><h2 style="font-size:16.5px">預約前一天提醒</h2>
+<p class="muted" id="reminderText">預設關閉，不吃 LINE 推播則數。開啟後，明日已預約的客人會收到提醒（每筆一次）；後台開啟或客人傳訊息時自動檢查，也可按下面立即檢查。</p>
+<div class="row"><button class="btn" id="reminderBtn">提醒：關閉</button><button class="btn ghost" id="reminderRun">立即檢查明日提醒</button></div></div>
 <div class="card"><h2 style="font-size:16.5px">更改後台密碼</h2><div class="grid">
 <label>舊密碼<input id="oldPw" type="password" placeholder="舊密碼" autocomplete="current-password"></label>
 <label>新密碼（至少 6 字）<input id="newPw" type="password" placeholder="新密碼" autocomplete="new-password"></label>
@@ -384,6 +387,7 @@ const on=data.accepting!==false;
 $("acceptBtn").textContent=on?"接客中 · 點我暫停":"暫停接客 · 點我開啟";$("acceptBtn").className="switch "+(on?"on":"off");
 $("acceptText").textContent=on?"客人可在官方 LINE 預約。":"LINE 預約卡顯示暫停接客，官網預約鈕同步暫停，不可訂。";
 $("acceptPill").classList.toggle("off",!on);$("acceptPillTx").textContent=on?"接客中":"暫停接客";
+const remOn=data.reminder===true;if($("reminderBtn")){$("reminderBtn").textContent=remOn?"提醒：開啟中 · 點我關閉":"提醒：關閉 · 點我開啟";$("reminderText").textContent=remOn?"提醒開啟中：明日已預約客人會收到 LINE 提醒（每筆一次，會吃推播則數）。":"預設關閉，不吃 LINE 推播則數。開啟後，明日已預約的客人會收到提醒（每筆一次）。"}
 const today=todayStr(),allOrders=data.orders||[];
 const todayOrders=allOrders.filter(o=>oDate(o)===today&&o.status!=="取消");
 const pending=allOrders.filter(o=>o.status==="待確認"&&oDate(o)>=today);
@@ -503,6 +507,8 @@ $("savePromo").onclick=async()=>{try{const cur=editPromoId?(data.promos||[]).fin
  await api("/api/admin/promos",{method:editPromoId?"PUT":"POST",body:JSON.stringify({id:editPromoId,title:$("pTitle").value,big:$("pBig").value,content:$("pContent").value,month:$("pMonth").value,start_date:$("pStart").value,end_date:$("pEnd").value,image_text:$("pImage").value,sort:Number($("pSort").value)||99,active:cur?cur.active:true})});
  $("clearPromo").click();$("promoForm").hidden=true;load()}catch(e){alert(e.message)}};
 $("acceptBtn").onclick=async()=>{await api("/api/admin/settings",{method:"PUT",body:JSON.stringify({accepting:data.accepting===false})});load()};
+if($("reminderBtn"))$("reminderBtn").onclick=async()=>{const next=data.reminder!==true;if(next&&!confirm("開啟前一天提醒？每位明日已預約客人會收到一則 LINE 推播，會吃推播則數。"))return;await api("/api/admin/settings",{method:"PUT",body:JSON.stringify({reminder:next})});load()};
+if($("reminderRun"))$("reminderRun").onclick=async()=>{try{const r=await api("/api/admin/reminders/run",{method:"POST",body:"{}"});alert(r.enabled?("檢查完成：明日 "+(r.date||"")+" 共 "+r.total+" 筆，已送出 "+r.sent+" 則提醒"):"提醒目前關閉，先開啟再檢查")}catch(e){alert(e.message)}};
 $("refresh").onclick=()=>load();
 $("clearItem").onclick=()=>{editId="";setSeries("");$("newSeriesBox").hidden=true;$("openNewSeries").hidden=false;$("newSeriesName").value="";["iCode","iName","iPrice","iDesc","iSort"].forEach(id=>$(id).value="");$("saveItem").textContent="新增項目"};
 $("saveItem").onclick=async()=>{if(!$("iCat").value){alert("請先點選系列，或按「＋ 新增系列」建立新系列");openSeriesDrawer(false);return}if(!$("iName").value.trim()){alert("請填項目名稱");$("iName").focus();return}try{const cur=editId?(data.items||[]).find(x=>x.id===editId):null;
