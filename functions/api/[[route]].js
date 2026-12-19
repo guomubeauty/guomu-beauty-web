@@ -74,11 +74,52 @@ const msgBtn = (label,text,style="primary") => ({type:"button",style,height:"sm"
 const uriBtn = (label,uri,style="primary") => ({type:"button",style,height:"sm",color:style==="primary"?LC.gold:undefined,action:{type:"uri",label,uri}});
 const BOOKING_URI="https://liff.line.me/2013246996-PixtEsdg";
 const BOOKING_ITEM_FIRST_URI=BOOKING_URI+"?liff.state="+encodeURIComponent("?flow=item");
-function bookingEntryCard(itemFirst=false){
-  return flex("果沐美學線上預約",bubble("線上預約",itemFirst?"先選項目，再選日期":"先選日期，再選項目",
-    [txt("整月日期完整顯示，左右鍵切換月份；選好送出，業主會親自回覆確認。",{size:"sm",color:LC.sub})],
-    [uriBtn(itemFirst?"選項目預約":"開始預約",itemFirst?BOOKING_ITEM_FIRST_URI:BOOKING_URI)],
+const RESPONSE_TIME="回覆時間：每天 11:00–21:00 營業時間內，Uc 看到訊息會親自回覆；施作忙碌時可能稍晚，敬請等候。";
+const bookingItemUri=id=>BOOKING_URI+"?liff.state="+encodeURIComponent("?item="+id);
+function bookingEntryCard(itemFirst=false,picked=null){
+  const pickedText=picked?("已幫妳選好項目："+(picked.code?picked.code+" ":"")+picked.name+"｜"+money(picked.price)+"，點下面選日期就好。"):null;
+  return flex("果沐美學線上預約",bubble("線上預約",picked?"項目已帶入，選日期送出":itemFirst?"先選項目，再選日期":"先選日期，再選項目",
+    [txt(pickedText||"整月日期完整顯示，左右鍵切換月份；選好送出，業主會親自回覆確認。",{size:"sm",color:LC.sub}),
+     txt(RESPONSE_TIME,{size:"xs",color:LC.rose})],
+    [uriBtn(picked?"選日期預約":itemFirst?"選項目預約":"開始預約",picked?bookingItemUri(picked.id):itemFirst?BOOKING_ITEM_FIRST_URI:BOOKING_URI)],
     {compact:true}));
+}
+function welcomeCard(){
+  const pair=(a,b)=>({type:"box",layout:"horizontal",spacing:"sm",contents:[a,b]});
+  return flex("歡迎加入果沐美學",bubble("歡迎加入果沐美學","熱蠟 · 皮膚管理 · 霧唇 · 育髮",
+    [txt("點下面直接預約、看價目與活動；送出後業主會親自回覆確認。",{size:"sm",color:LC.sub}),
+     txt(RESPONSE_TIME,{size:"xs",color:LC.rose}),
+     pair(uriBtn("線上預約",BOOKING_URI),btn("價目菜單","a=price","secondary")),
+     pair(btn("最新活動","a=promo","secondary"),btn("店家資訊","a=info","secondary")),
+     btn("我的預約","a=my","secondary")],
+    null,{compact:true,size:"kilo"}));
+}
+async function myBookingsCard(env,userId){
+  if(!userId) return flex("我的預約",bubble("我的預約","查詢預約",[txt("目前查不到妳的預約紀錄，請直接私訊告訴我們名字與日期，Uc 會幫妳確認。",{size:"sm",color:LC.sub})],[uriBtn("線上預約",BOOKING_URI)],{compact:true}));
+  const today=fmtDate(taipeiNow());
+  const {results}=await env.DB.prepare("SELECT id,customer,item,amount,slot_date,slot_time,status FROM orders WHERE note LIKE ? AND status IN ('待確認','已預約') AND slot_date>=? ORDER BY slot_date,slot_time LIMIT 5").bind("%LINE userId："+userId+"%",today).all();
+  if(!results.length) return flex("我的預約",bubble("我的預約","目前沒有待確認或已預約的紀錄",[txt("想預約點下面選日期與項目，送出後業主會親自回覆確認。",{size:"sm",color:LC.sub}),txt(RESPONSE_TIME,{size:"xs",color:LC.rose})],[uriBtn("線上預約",BOOKING_URI)],{compact:true}));
+  const rows=[];
+  results.forEach((o,i)=>{if(i)rows.push(sep());
+    rows.push(txt(fullDateLabel(o.slot_date)+" "+(/\d{2}:\d{2}/.test(o.slot_time||"")?o.slot_time:"待回覆確認時間"),{size:"sm",weight:"bold"}));
+    rows.push({type:"box",layout:"horizontal",contents:[txt(o.item,{size:"sm",flex:3}),txt(o.status,{size:"sm",weight:"bold",color:o.status==="已預約"?LC.gold:LC.rose,align:"end",flex:2})]});
+    rows.push(txt("客人："+o.customer+"｜金額："+(o.amount?money(o.amount):"店家確認"),{size:"xs",color:LC.sub}));});
+  rows.push(txt("改期或取消請直接傳訊息告訴我們，Uc 會親自處理。",{size:"xs",color:LC.rose,margin:"md"}));
+  return flex("我的預約",bubble("我的預約","待確認／已預約紀錄",rows,[uriBtn("再預約一筆",BOOKING_URI,"secondary")],{compact:true}));
+}
+// 預約前一天提醒：預設關閉（避免吃 LINE 推播則數），後台設定可開；開啟後由後台開啟/客人訊息觸發檢查明日已預約並推播一次
+async function reminderEnabled(env){return (await getSetting(env,"reminder_enabled","off"))==="on"}
+async function sendDueReminders(env){
+  if(!(await reminderEnabled(env))) return {enabled:false,sent:0,total:0};
+  try{await env.DB.prepare("ALTER TABLE orders ADD COLUMN reminder_sent_at TEXT").run()}catch(e){}
+  const now=taipeiNow();const tomorrow=fmtDate(new Date(now.getFullYear(),now.getMonth(),now.getDate()+1));
+  const {results}=await env.DB.prepare("SELECT id,customer,item,amount,slot_date,slot_time,status,note FROM orders WHERE status='已預約' AND slot_date=? AND (reminder_sent_at IS NULL OR reminder_sent_at='')").bind(tomorrow).all();
+  let sent=0;
+  for(const o of results){const userId=lineUserIdFromNote(o.note);if(!userId)continue;
+    const result={customerName:o.customer,itemText:o.item,ds:o.slot_date,t:o.slot_time,price:o.amount,status:"已預約",orderId:o.id};
+    const ok=await linePush(env,userId,[{type:"text",text:"預約提醒：明天就是妳的果沐美學預約，期待見到妳。\n"+bookingResultText(result)},bookingResultCard(result)]);
+    if(ok){sent++;await env.DB.prepare("UPDATE orders SET reminder_sent_at=? WHERE id=?").bind(new Date().toISOString(),o.id).run();}}
+  return {enabled:true,sent,total:results.length,date:tomorrow};
 }
 function bubble(title,sub,bodyContents,footerContents,opts={}){
   const compact=!!opts.compact, pad=opts.pad||(compact?"8px":"12px");
@@ -240,7 +281,20 @@ async function priceCard(env,ci,page=0){
         rows,[uriBtn("線上預約",BOOKING_URI)],{compact:true,size:"mega",pad:"6px"}));
     });
   }
-  return flex("果沐美學價目表（左右滑切換分類）",bubbles.slice(0,12));
+  // 分頁不截分類：每頁最多 10 張卡，超過用上一頁/下一頁 postback 繼續看，全部系列都看得到
+  const PAGE=10,pages=Math.max(1,Math.ceil(bubbles.length/PAGE));
+  let pg=Math.min(Math.max(parseInt(page)||0,0),pages-1);
+  const slice=bubbles.slice(pg*PAGE,(pg+1)*PAGE);
+  if(pages>1){
+    const nav=bubble("價目表分頁","第 "+(pg+1)+" / "+pages+" 頁 · 全部系列分頁看完",
+      [txt("左右滑看本頁分類，點下面換頁看其他系列，不會被截掉。",{size:"sm",color:LC.sub})],
+      [{type:"box",layout:"horizontal",spacing:"sm",contents:[
+        pg>0?btn("‹ 上一頁","a=price&p="+(pg-1),"secondary"):btn("‹ 上一頁","a=price&p=0","secondary"),
+        pg<pages-1?btn("下一頁 ›","a=price&p="+(pg+1)):btn("下一頁 ›","a=price&p="+(pages-1),"secondary")]}],
+      {compact:true,size:"mega",pad:"6px"});
+    slice.push(nav);
+  }
+  return flex("果沐美學價目表（左右滑切換分類）",slice.length===1?slice[0]:slice);
 }
 async function promoCard(env){
   // 最新活動只顯示活動內容：單卡列出全部活動，無預約/價目按鈕，客人看完自己點線上預約
@@ -269,7 +323,7 @@ function infoCard(){
     txt("地址",{size:"xs",color:LC.gold,weight:"bold"}),txt("苗栗縣竹南鎮大埔里科專五路 303 號",{size:"sm"}),
     txt("電話",{size:"xs",color:LC.gold,weight:"bold",margin:"md"}),txt("0981-878-909",{size:"sm"}),
     txt("營業時間",{size:"xs",color:LC.gold,weight:"bold",margin:"md"}),txt("每天 11:00–21:00",{size:"sm"}),sep(),
-    txt("點下面直接 Google 導航到店，或看商家評論。",{size:"xs",color:LC.sub,margin:"md"})],
+    txt(RESPONSE_TIME,{size:"xs",color:LC.rose,margin:"md"}),txt("點下面直接 Google 導航到店，或看商家評論。",{size:"xs",color:LC.sub,margin:"md"})],
     [uriBtn("Google 導航到店",GOOGLE_NAV),
      uriBtn("看 Google 評論／商家",GOOGLE_SHOP,"secondary"),
      {type:"box",layout:"horizontal",spacing:"sm",contents:[
@@ -282,7 +336,8 @@ function menuCard(){
   const pair=(a,b)=>({type:"box",layout:"horizontal",spacing:"sm",contents:[a,b]});
   return flex("果沐美學選單",bubble("果沐美學","熱蠟 · 皮膚管理 · 霧唇",
     [pair(uriBtn("線上預約",BOOKING_URI),btn("價目菜單","a=price","secondary")),
-     pair(btn("最新活動","a=promo","secondary"),btn("店家資訊","a=info","secondary"))],
+     pair(btn("最新活動","a=promo","secondary"),btn("店家資訊","a=info","secondary")),
+     btn("我的預約","a=my","secondary")],
     null,{compact:true,size:"kilo"}));
 }
 // Access token：有 LINE_CHANNEL_ACCESS_TOKEN 直接用；沒有則用 Channel ID＋Secret
@@ -391,7 +446,7 @@ async function verifyLineSignature(env,rawBody,signature){
 }
 async function handleLineEvent(env,ev){
   const userId=ev.source && ev.source.userId;
-  if(ev.type==="follow") return lineReply(env,ev.replyToken,[{type:"text",text:"歡迎加入果沐美學🥑\n點下面直接預約、看價目，店家確認後會在這裡回覆妳。"},menuCard()]);
+  if(ev.type==="follow") return lineReply(env,ev.replyToken,welcomeCard()); // 歡迎只留一套：程式回一張歡迎卡，OA 後台歡迎訊息須關閉避免重複（舊 /#/booking 連結已清除）
   if(ev.type==="postback"){
     const p=new URLSearchParams(ev.postback.data||""), a=p.get("a"), d=p.get("d"), t=p.get("t");
     if(["date","slots","cat","items","pick","confirm","book"].includes(a)&&!(await isAccepting(env))) return lineReply(env,ev.replyToken,pausedCard());
@@ -400,6 +455,7 @@ async function handleLineEvent(env,ev){
     if(a==="promo") return lineReply(env,ev.replyToken,await promoCard(env));
     if(a==="info") return lineReply(env,ev.replyToken,infoCard());
     if(a==="menu") return lineReply(env,ev.replyToken,menuCard());
+    if(a==="my") return lineReply(env,ev.replyToken,await myBookingsCard(env,userId));
     return; // 未知 postback 不自動跳選單卡
   }
   if(ev.type==="message" && ev.message.type==="text"){
@@ -425,20 +481,21 @@ async function handleLineEvent(env,ev){
     if(/^(取消預約|改期|更改預約)$/.test(s)) return lineReply(env,ev.replyToken,[{type:"text",text:"改期或取消請直接在這裡告訴我們原本的日期時間，Uc 會親自幫妳處理，不用重新預約。"}]);
     if(/^(預約|線上預約|訂位)([\s｜|].*)?$/.test(s)){
       if(!(await isAccepting(env))) return lineReply(env,ev.replyToken,pausedCard());
-      let pickedId=null;
-      try{ const {results}=await env.DB.prepare("SELECT id,code,name FROM items WHERE active=1 ORDER BY sort").all();
-        const hit=results.filter(it=>s.includes(it.name)).sort((a,b)=>b.name.length-a.name.length)[0];
-        if(hit) pickedId=hit.id; }catch(e){}
-      return lineReply(env,ev.replyToken,bookingEntryCard(false));
+      let picked=null;
+      try{ const {results}=await env.DB.prepare("SELECT id,code,name,price FROM items WHERE active=1 ORDER BY sort").all();
+        picked=results.filter(it=>s.includes(it.name)).sort((a,b)=>b.name.length-a.name.length)[0]||null; }catch(e){}
+      return lineReply(env,ev.replyToken,bookingEntryCard(false,picked));
     }
     if(/^(價目|價目表|價目菜單|價格|菜單)$/.test(s)) return lineReply(env,ev.replyToken,await priceCard(env));
     if(/^(活動|最新活動|優惠|優惠活動)$/.test(s)) return lineReply(env,ev.replyToken,await promoCard(env));
     if(/^(資訊|店家資訊|地址|電話|營業時間)$/.test(s)) return lineReply(env,ev.replyToken,infoCard());
+    if(/^(我的預約|查預約|預約查詢|我的訂單)$/.test(s)) return lineReply(env,ev.replyToken,await myBookingsCard(env,userId));
     if(/^(選單|主選單|menu)$/i.test(s)) return lineReply(env,ev.replyToken,menuCard());
+    try{await sendDueReminders(env)}catch(e){} // 提醒開啟時，客人訊息順便觸發明日提醒檢查（預設關閉不吃則數）
     return; // 一般訊息不自動回覆、不跳選單卡，讓業主親自回覆
   }
 }
-export const _lineTest = { bookingEntryCard, BOOKING_URI, BOOKING_ITEM_FIRST_URI, confirmCard, bookFromLine, priceCard, promoCard, infoCard, menuCard, pausedCard, bookingResultCard, bookingResultText, googleCalendarUrl, icsUrl, buildIcs, calendarButtons, fullDateLabel, linePush, notifyOrderConfirmed, lineUserIdFromNote, isAccepting, verifyLineSignature, handleLineEvent, getLineAccessToken, lineReply, richMenuPayload, createRichMenu,
+export const _lineTest = { bookingEntryCard, BOOKING_URI, BOOKING_ITEM_FIRST_URI, confirmCard, bookFromLine, priceCard, promoCard, infoCard, menuCard, pausedCard, bookingResultCard, bookingResultText, googleCalendarUrl, icsUrl, buildIcs, calendarButtons, fullDateLabel, linePush, notifyOrderConfirmed, lineUserIdFromNote, isAccepting, verifyLineSignature, handleLineEvent, getLineAccessToken, lineReply, richMenuPayload, createRichMenu, welcomeCard, myBookingsCard, sendDueReminders, reminderEnabled, RESPONSE_TIME,
   _resetTokenCache(){ _lineTokenCache=null; _lineTokenPromise=null; } };
 
 
@@ -642,16 +699,14 @@ export async function onRequest({ request, env, params, waitUntil }) {
       if ((await sha256(String(password || ""))) !== hash) return json({ error: "密碼不正確" }, 401);
       return json({ ok: true, token: await makeToken(env) });
     }
-    if (route === "admin/rich-menu" && method === "GET") {
-        try { return json({ ok: true, ...(await createRichMenu(env, new URL(request.url).origin)) }); }
-        catch (e) { return json({ error: String(e && e.message || e) }, 502); }
-      }
+    // GET /api/admin/rich-menu 免登入端點已關閉：重建選單一律走下方需後台 token 的 POST
     if (route.startsWith("admin/")) {
       if (!(await checkAuth(request, env))) return json({ error: "未登入" }, 401);
       if (route === "admin/rich-menu" && method === "POST") {
         try { return json({ ok: true, ...(await createRichMenu(env, new URL(request.url).origin)) }); }
         catch (e) { return json({ error: String(e && e.message || e) }, 502); }
       }
+      if (route === "admin/reminders/run" && method === "POST") return json({ok:true,...(await sendDueReminders(env))});
       if (route === "admin/push/public-key" && method === "GET") {
         const {publicKey}=await vapidKeys(env);return json({publicKey});
       }
@@ -705,9 +760,9 @@ export async function onRequest({ request, env, params, waitUntil }) {
           const {items_json,...rest}=o;
           return {...rest,note:cleanNote,source,category:cats.join("、")||"未分類",item_detail:detail.map(d=>({code:d.code||"",name:d.name||"",price:d.price??null,cat:(itemById.get(d.id)||{}).cat||""}))};
         });
-        return json({ items, customers, orders, accepting: await isAccepting(env), booking: await bookingConfig(env), promos: await listPromos(env), series: await itemSeries(env) });
+        try{await sendDueReminders(env)}catch(e){} return json({ items, customers, orders, accepting: await isAccepting(env), booking: await bookingConfig(env), promos: await listPromos(env), series: await itemSeries(env), reminder: await reminderEnabled(env) });
       }
-      if (route === "admin/settings" && method === "GET") return json({accepting:await isAccepting(env),booking:await bookingConfig(env),series:await itemSeries(env)});
+      if (route === "admin/settings" && method === "GET") return json({accepting:await isAccepting(env),booking:await bookingConfig(env),series:await itemSeries(env),reminder:await reminderEnabled(env)});
       if (route === "admin/settings" && method === "PUT") {
         const b=await request.json();
         if(b.accepting!==undefined){const val=b.accepting?"on":"off";
@@ -718,9 +773,10 @@ export async function onRequest({ request, env, params, waitUntil }) {
           cfg.blocked=(cfg.blocked||[]).filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)).map(x=>({date:x.date,time:/^\d{2}:\d{2}$/.test(x.time||"")?x.time:""})).slice(0,500);
           cfg.weeklyOff=(cfg.weeklyOff||[]).map(Number).filter(n=>n>=0&&n<=6);
           await env.DB.prepare("INSERT INTO settings (key,value) VALUES ('booking_config',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(JSON.stringify(cfg)).run();}
+        if(b.reminder!==undefined){await env.DB.prepare("INSERT INTO settings (key,value) VALUES ('reminder_enabled',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(b.reminder?"on":"off").run();}
         if(Array.isArray(b.series)){const list=[...new Set(b.series.map(x=>clean(x,40)).filter(Boolean))].slice(0,50);
           await env.DB.prepare("INSERT INTO settings (key,value) VALUES ('item_series',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(JSON.stringify(list)).run();}
-        return json({ok:true,accepting:await isAccepting(env),booking:await bookingConfig(env),series:await itemSeries(env)});
+        return json({ok:true,accepting:await isAccepting(env),booking:await bookingConfig(env),series:await itemSeries(env),reminder:await reminderEnabled(env)});
       }
       if (route === "admin/orders" && (method === "POST" || method === "PUT")) {
         const b=await request.json();const id=clean(b.id,40)||uid();
