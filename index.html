@@ -257,6 +257,57 @@ footer .fine{margin-top:34px;font-size:11.5px;font-weight:300;letter-spacing:.2e
   .fab{right:14px;bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));min-height:50px;padding:0 20px}
   .review-grid,.care-grid{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -18px;padding:4px 18px 18px;scrollbar-width:none}.review-grid::-webkit-scrollbar,.care-grid::-webkit-scrollbar{display:none}.review-cell,.care-cell{flex:0 0 84vw;scroll-snap-align:start;padding:26px 24px;background:rgba(255,253,249,.9)}.svc-meta{grid-template-columns:1fr}.review-score{font-size:52px}
 }
+
+/* ── 2026-12-19 重新排版（使用者確認預覽）：只動主視覺以下，主視覺/字體原樣不動 ──
+   雜誌編輯網格：拿掉豆腐卡片/陰影/圓角，細線分隔、大量留白、左對齊一條軸線 */
+section{padding-top:clamp(64px,9cqw,112px)}
+.sec-head{align-items:baseline;margin-bottom:clamp(30px,5cqw,52px)}
+.svc-tabs{gap:0;border-top:1px solid var(--line)}
+.svc-tab{border-radius:0;background:transparent;backdrop-filter:none;box-shadow:none;border-bottom:1px solid var(--line);padding:22px 10px 20px}
+.svc-tab:hover{transform:none;background:rgba(255,253,249,.55)}
+.svc-tab.on{background:transparent;box-shadow:inset 0 -2px 0 var(--champ-d);transform:none}
+.svc-tab .dot{width:12px;height:12px;margin-bottom:10px;box-shadow:none}
+.svc-tab.on .dot{transform:rotate(45deg) scale(1.25)}
+.svc-panel{border-radius:0;background:transparent;backdrop-filter:none;box-shadow:none;padding:clamp(28px,4.5cqw,46px) 0 0}
+.svc-meta div{border-radius:0;background:transparent;box-shadow:none;border-top:1px solid var(--line);padding:18px 0 0}
+.ritual{gap:clamp(24px,4cqw,48px)}
+.ritual article{border-radius:0;background:transparent;backdrop-filter:none;box-shadow:none;border-top:1px solid var(--line);padding:28px 0 0}
+.ritual article:hover{transform:none;box-shadow:none}
+.promo-grid{gap:0;border-top:1px solid var(--line)}
+.promo-cell{border-radius:0;background:transparent;box-shadow:none;border-bottom:1px solid var(--line);padding:30px 0}
+.review-cell,.care-cell{border-radius:0;background:transparent;box-shadow:none;border-top:1px solid var(--line);padding:28px 0 0}
+.space-note{border:0;border-top:1px dashed rgba(169,143,99,.55);border-radius:0;background:transparent;padding:22px 0 0}
+.book{border-radius:0;background:transparent;backdrop-filter:none;box-shadow:none;border-top:1px solid var(--champ);border-bottom:1px solid var(--line);padding:clamp(36px,5.5cqw,58px) 0}
+@media (min-width:1024px){
+  #services{grid-template-columns:280px minmax(0,1fr);column-gap:64px}
+  .svc-tabs{border-top:0}
+  .svc-tab{display:grid;border-radius:0;padding:22px 4px}
+  .svc-tab:hover,.svc-tab.on{transform:none}
+  .svc-tab.on{box-shadow:inset 2px 0 0 var(--champ-d);padding-left:18px}
+  .svc-panel{padding:6px 0 0;border-radius:0}
+  .ritual{padding-bottom:0}
+  .ritual article{min-height:0;padding:30px 0 0}
+  .ritual article:nth-child(2),.ritual article:nth-child(2):hover{transform:none}
+  .promo-grid{grid-template-columns:1fr}
+  .promo-cell{min-height:0;padding:30px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:48px;align-items:baseline}
+  .promo-cell .big{margin:0;grid-column:2;grid-row:1/3;text-align:right}
+  .promo-cell small{margin-top:10px;padding-top:0}
+  .review-cell{min-height:0;padding:30px 0 0}
+  .care-cell{padding:32px 0 0}
+  .book{padding:58px 0}
+}
+@media (max-width:767px){
+  section{padding-top:58px}
+  .svc-tabs{display:flex;overflow-x:auto;margin:0 -18px;padding:0 18px;border-top:1px solid var(--line)}
+  .svc-tab{flex:0 0 auto;padding:18px 16px 16px;background:transparent}
+  .svc-tab .dot{width:10px;height:10px;margin-bottom:8px}
+  .svc-tab:hover,.svc-tab.on{transform:none}
+  .svc-panel{padding:26px 0 0;background:transparent}
+  .ritual,.promo-grid,.review-grid,.care-grid{display:grid;grid-template-columns:1fr;overflow:visible;margin:0;padding:0;gap:0}
+  .ritual article,.promo-cell,.review-cell,.care-cell{flex:none;padding:26px 0;background:transparent}
+  .ritual article{border-top:1px solid var(--line)}
+  .book{padding:36px 0}
+}
 </style>
 </head>
 <body>
@@ -287,18 +338,18 @@ footer .fine{margin-top:34px;font-size:11.5px;font-weight:300;letter-spacing:.2e
       <div class="svc-panel" id="svcPanel"></div>
     </section>
 
+    <section id="promo">
+      <div class="sec-head rv"><span class="no">02</span><h2>最新活動</h2><span class="en">Event</span></div>
+      <div class="promo-grid" id="promoGrid"><p class="svc-note">活動載入中…</p></div>
+    </section>
+
     <section>
-      <div class="sec-head rv"><span class="no">02</span><h2>來店儀式</h2><span class="en">The Ritual</span></div>
+      <div class="sec-head rv"><span class="no">03</span><h2>來店儀式</h2><span class="en">The Ritual</span></div>
       <div class="ritual">
         <article class="rv"><div class="rn">i.</div><h3>預約制專屬時間</h3><p>每天 11:00–21:00、無固定公休。預約後這段時間只留給妳，不趕場、不併床，細緻呵護。</p></article>
         <article class="rv"><div class="rn">ii.</div><h3>專業諮詢規劃</h3><p>先看肌膚與需求，再量身搭配課程。適合什麼、做到哪裡，開始前都先說清楚。</p></article>
         <article class="rv"><div class="rn">iii.</div><h3>安心成分日常</h3><p>溫和親膚的成分與手法，療程後也告訴妳回家怎麼照顧，讓美麗延續到日常。</p></article>
       </div>
-    </section>
-
-    <section id="promo">
-      <div class="sec-head rv"><span class="no">03</span><h2>最新活動</h2><span class="en">Event</span></div>
-      <div class="promo-grid" id="promoGrid"><p class="svc-note">活動載入中…</p></div>
     </section>
 
 
